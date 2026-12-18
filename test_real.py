@@ -261,5 +261,19 @@ class StageLockTests(unittest.TestCase):
         env.session.select_stage.assert_called_once()
 
 
+class GracefulStopTests(unittest.TestCase):
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_stop_file_ends_training_between_episodes(self):
+        with tempfile.TemporaryDirectory() as work:
+            stop = Path(work) / "STOP"
+            stop.touch()
+            args = Mock(output=Path(work) / "run", memory=10, warm_start=None, practice=True, episodes=5)
+            with unittest.mock.patch.object(dqn, "STOP_FILE", stop), \
+                    unittest.mock.patch.object(dqn, "RealHill"), unittest.mock.patch.object(dqn, "Session"), \
+                    unittest.mock.patch.object(dqn, "play") as play:
+                dqn.train(args)
+            play.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

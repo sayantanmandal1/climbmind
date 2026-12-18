@@ -27,6 +27,8 @@ import real
 from game import Session
 from real import ACTIONS, NAMES, RealHill, Recorder
 
+STOP_FILE = Path(__file__).resolve().parent / "runs" / "game" / "STOP"
+
 DIM = 12
 NSTEP, GAMMA = 8, .975
 BATCH, LR, TAU = 128, 5e-4, .005
@@ -322,6 +324,9 @@ def train(args):
             writer.writerow(("episode", "distance_m", "end", "seconds", "steps", "epsilon", "transitions",
                              "best_m", "wall_time"))
         for _ in range(args.episodes):
+            if STOP_FILE.exists():
+                print("STOP file found: exiting between episodes", flush=True)
+                break
             agent.episode += 1
             episode = agent.episode
             epsilon = max(args.min_epsilon, args.epsilon * math.exp(-episode / args.decay))

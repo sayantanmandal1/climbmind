@@ -163,9 +163,13 @@ def main():
                     proc.kill()
                     proc.wait(60)
                 if stop.exists():
-                    log("STOP file found: stopping trainer (progress is checkpointed every episode)")
-                    proc.kill()
-                    proc.wait(60)
+                    log("STOP file found: letting the trainer finish its current episode")
+                    try:
+                        proc.wait(args.episode_limit + args.exam_limit + 300)
+                    except subprocess.TimeoutExpired:
+                        log("trainer did not exit in time: killing it")
+                        proc.kill()
+                        proc.wait(60)
                     return
             code = proc.returncode
         if code == 0:
