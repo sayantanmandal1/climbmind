@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hill Lab | Reinforcement Learning</title>
+<style>
+body { background:#101a29; color:#f0f5ff; font:16px system-ui; margin:2rem auto; padding:0 1rem; max-width:1100px }
+h1,h2 { margin-bottom:.4rem }
+p { margin-top:.4rem; line-height:1.55 }
+section { background:#17263a; margin:1rem 0; padding:1.2rem; border-radius:12px }
+table { border-collapse:collapse; width:100%; text-align:left }
+td,th { padding:.55rem; border-bottom:1px solid #53667c }
+canvas { width:100%; display:block; background:#0f1b2b; border-radius:8px }
+button,select,input { margin:.6rem .5rem .3rem 0; font:inherit }
+label { margin-right:.6rem }
+.muted { color:#b9c9de }
+</style>
+<h1>Hill Lab: can a car learn to climb?</h1>
+<p class="muted">Original simulator experiment. No Android game footage or performance claims.</p>
+<section>
+  <h2>1. What the model learns</h2>
+  <p>Ten times a second the car observes its speed, tilt, rotation, upcoming slope, fuel, and whether it is on the ground. It chooses gas, coast, or brake. Forward progress earns reward; crashing or running out of fuel costs reward. Q-learning updates a table of expected future rewards, so later runs can make different decisions in similar situations.</p>
+</section>
+<section>
+  <h2>2. Training progress</h2>
+  <p class="muted">Median distance over 12 validation hills. These hills were used to select a checkpoint, not to train on. A separate set of 24 hills was reserved for evaluation.</p>
+  <canvas id="chart" width="1000" height="280" role="img" aria-label="Validation median distance versus training episode"></canvas>
+</section>
+<section>
+  <h2>3. Unseen hills</h2>
+  <p id="results"></p>
+  <table><thead><tr><th>Controller</th><th>Median</th><th>Best</th><th>Reached 600 m</th></tr></thead><tbody id="results-body"></tbody></table>
+</section>
+<section>
+  <h2>4. Watch the same hill twice</h2>
+  <label for="policy">Controller</label><select id="policy"><option value="baseline">Gas-only baseline</option><option value="learned">Learned policy</option></select>
+  <button id="play" type="button">Pause</button>
+  <label for="seek">Seek</label><input id="seek" type="range" min="0" value="0">
+  <label for="rate">Speed</label><select id="rate"><option>1</option><option>2</option><option>4</option></select>
+  <canvas id="drive" width="1000" height="340" role="img" aria-label="Animated simulator replay"></canvas>
+  <p id="status"></p>
+</section>
+<script id="data" type="application/json">__REPORT_DATA__</script>
+<script>
+"use strict";
+const { report, progress } = JSON.parse(document.getElementById("data").textContent);
+const target = report.target;
+const chart = document.getElementById("chart").getContext("2d");
+chart.font = "16px system-ui";
+const last = progress.at(-1).episode;
+for (let meters = 0; meters <= target; meters += 100) {
+  const y = 240 - meters / target * 211;
+  chart.strokeStyle = "#334b68";
+  chart.beginPath(); chart.moveTo(60, y); chart.lineTo(975, y); chart.stroke();
+  chart.fillStyle = "#ced9e9"; chart.fillText(`${meters} m`, 5, y + 5);
+}
+chart.fillText("Episode 0", 60, 267);
+chart.fillText(`Episode ${last}`, 870, 267);
+chart.beginPath();
+progress.forEach((point, index) => {
+  const x = 60 + point.episode / last * 915;
+  const y = 240 - Math.min(target, point.distance) / target * 211;
+  if (index === 0) chart.moveTo(x, y); else chart.lineTo(x, y);
+});
+chart.lineWidth = 3; chart.strokeStyle = "#56dfb4"; chart.stroke();
+document.getElementById("results").textContent =
+  `Selected checkpoint: episode ${report.episode}. Replay uses the first test hill, not the best one.`;
+for (const [label, trials] of Object.entries(report.test)) {
+  const ordered = trials.map(r => r.distance).sort((a, b) => a - b);
+  const m = (ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2;
+  const row = document.getElementById("results-body").insertRow();
+  for (const value of [
+    label === "baseline" ? "Gas-only" : "Learned",
+    `${m.toFixed(1)} m`, `${ordered.at(-1).toFixed(1)} m`,
+    `${trials.filter(r => r.end === "target reached").length}/${trials.length}`
+  ]) row.insertCell().textContent = value;
+}
+const ctx = document.getElementById("drive").getContext("2d");
+const mode = document.getElementById("policy"), seek = document.getElementById("seek");
+const play = document.getElementById("play"), rate = document.getElementById("rate");
+let t = 0, prior = 0, playing = true;
+mode.onchange = () => { t = 0; };
+play.onclick = () => {
+  if (!playing && t >= Number(seek.max)) t = 0;
+  playing = !playing;
+  play.textContent = playing ? "Pause" : "Play";
+};
+seek.oninput = () => { t = Number(seek.value); };
+function draw(now) {
+  const replay = report.demo[mode.value];
+  const end = replay.frames.length - 1;
+  if (prior && playing) t = Math.min(end, t + (now - prior) / (1000 * report.dt) * Number(rate.value));
+  prior = now;
+  if (t >= end && playing) { playing = false; play.textContent = "Play"; }
+  seek.max = end;
+  seek.value = Math.floor(t);
+  const [x, y, pitch, fuel, speed, action] = replay.frames[Math.floor(t)];
+  ctx.fillStyle = "#102a44"; ctx.fillRect(0, 0, 1000, 340);
+  const sx = m => 250 + (m - x) * 15, sy = m => 230 + (y - m) * 15;
+  ctx.beginPath(); ctx.moveTo(0, 340);
+  for (let m = Math.floor(x) - 18; m < Math.floor(x) + 52; m++)
+    ctx.lineTo(sx(m), sy(replay.terrain[Math.max(0, Math.min(m, replay.terrain.length - 1))]));
+  ctx.lineTo(1000, 340); ctx.fillStyle = "#3b805e"; ctx.fill();
+  ctx.fillStyle = "#ffcf63";
+  for (const can of replay.cans)
+    if (can > x && can < replay.terrain.length && sx(can) < 1000)
+      ctx.fillRect(sx(can) - 5, sy(replay.terrain[can]) - 17, 10, 14);
+  ctx.save(); ctx.translate(250, 220); ctx.rotate(-pitch);
+  ctx.fillStyle = "#ff876b"; ctx.fillRect(-21, -19, 42, 18);
+  ctx.fillStyle = "#121b2c";
+  for (const wheel of [-14, 14]) {
+    ctx.beginPath(); ctx.arc(wheel, 2, 8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = "#e9f2ff"; ctx.font = "21px system-ui";
+  const actionText = ["BRAKE", "COAST", "GAS"][action + 1];
+  ctx.fillText(`${x.toFixed(1)} m    ${speed.toFixed(1)} m/s    Fuel ${Math.max(0, fuel * 100).toFixed(0)}%    ${actionText}`, 25, 38);
+  document.getElementById("status").textContent =
+    `Test hill ${replay.seed} | ${((Math.floor(t) + 1) * report.dt).toFixed(1)} s | ${t >= end ? replay.end : "driving"}`;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
