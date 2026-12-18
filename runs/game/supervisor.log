@@ -124,3 +124,30 @@
 2026-12-18 15:09:18 emulator not responding: cold boot
 2026-12-18 15:11:28 emulator booted and game launched
 2026-12-18 15:11:50 supervisor started (pid 32692, agent dqn)
+2026-12-18 15:41:24 chunk of 25 episodes finished in 29.5 min
+2026-12-18 16:12:24 chunk of 25 episodes finished in 31.0 min
+2026-12-18 16:33:52 trainer exited with code 1 after 1287s (failures in 30 min: 1)
+2026-12-18 16:59:37 chunk of 25 episodes finished in 25.5 min
+2026-12-18 17:32:08 chunk of 25 episodes finished in 32.5 min
+2026-12-18 17:59:38 chunk of 25 episodes finished in 27.5 min
+2026-12-18 18:25:09 chunk of 25 episodes finished in 25.5 min
+2026-12-18 18:49:09 chunk of 25 episodes finished in 24.0 min
+2026-12-18 19:15:09 chunk of 25 episodes finished in 26.0 min
+2026-12-18 19:41:10 chunk of 25 episodes finished in 26.0 min
+2026-12-18 20:10:10 chunk of 25 episodes finished in 29.0 min
+2026-12-18 20:36:41 chunk of 25 episodes finished in 26.5 min
+2026-12-18 21:03:42 chunk of 25 episodes finished in 27.0 min
+2026-12-18 21:27:12 chunk of 25 episodes finished in 23.5 min
+2026-12-18 21:53:13 chunk of 25 episodes finished in 26.0 min
+2026-12-18 22:21:44 chunk of 25 episodes finished in 28.5 min
+2026-12-18 22:49:45 chunk of 25 episodes finished in 28.0 min
+2026-12-18 23:15:15 chunk of 25 episodes finished in 25.5 min
+2026-12-18 23:41:46 chunk of 25 episodes finished in 26.5 min
+2026-12-19 00:08:17 chunk of 25 episodes finished in 26.5 min
+2026-12-19 00:40:47 chunk of 25 episodes finished in 32.5 min
+2026-12-19 01:11:48 chunk of 25 episodes finished in 31.0 min
+2026-12-19 01:38:48 chunk of 25 episodes finished in 27.0 min
+2026-12-19 02:05:19 chunk of 25 episodes finished in 26.5 min
+2026-12-19 02:24:19 STOP file found: letting the trainer finish its current episode
+2026-12-19 02:29:02 supervisor started (pid 10180, agent dqn)
+2026-12-19 02:29:15 bought upgrades ['4wd']; levels now {'tires': 5, 'engine': 5, '4wd': 5, 'suspension': 4}
