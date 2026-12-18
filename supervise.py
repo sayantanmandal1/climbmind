@@ -115,9 +115,13 @@ def main():
     parser.add_argument("--exam-limit", type=float, default=1800)
     parser.add_argument("--max-hours", type=float, default=0, help="0 = no limit")
     parser.add_argument("--no-upgrades", action="store_true")
+    parser.add_argument("--upgrade-every", type=int, default=1,
+                        help="chunks between upgrade purchases, so the policy can adapt to each change")
     parser.add_argument("--episode-limit", type=float, default=900, help="seconds per training episode")
     parser.add_argument("--hang-minutes", type=float, default=10)
     args = parser.parse_args()
+    if args.upgrade_every < 1:
+        parser.error("--upgrade-every must be at least 1")
     if args.warm_start is not None:
         if args.agent != "dqn" or args.output is None:
             parser.error("--warm-start requires --agent dqn and an explicit --output folder")
@@ -126,7 +130,7 @@ def main():
     script = "dqn.py" if args.agent == "dqn" else "real.py"
     args.output = args.output or ROOT / "runs" / "game" / ("dqn" if args.agent == "dqn" else "train")
     stop = ROOT / "runs" / "game" / "STOP"
-    started, failures = time.time(), []
+    started, failures, chunks = time.time(), [], 0
     log(f"supervisor started (pid {os.getpid()}, agent {args.agent})")
     while True:
         if stop.exists():
@@ -144,7 +148,8 @@ def main():
             log(f"heal failed: {error!r}")
             time.sleep(60)
             continue
-        if not args.no_upgrades:
+        chunks += 1
+        if not args.no_upgrades and (chunks - 1) % args.upgrade_every == 0:
             upgrade(ROOT / "runs" / "game" / "upgrades.json")
         cmd = [sys.executable, "-u", str(ROOT / script), "train", "--output", str(args.output),
                "--episodes", str(args.chunk), "--exam-limit", str(args.exam_limit),
