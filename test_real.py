@@ -261,7 +261,60 @@ class StageLockTests(unittest.TestCase):
         env.session.select_stage.assert_called_once()
 
 
-class GracefulStopTests(unittest.TestCase):
+class WallPracticeTests(unittest.TestCase):
+    def test_finds_the_crest_where_most_runs_die_even_across_a_bin_edge(self):
+        import practice
+        runs = [357, 358, 359, 360, 356] * 8 + [131, 275, 531, 140, 600] * 4
+        self.assertIn(practice.find_wall(runs), range(350, 357))
+        self.assertIsNone(practice.find_wall(list(range(100, 1000, 15))))  # no repeated death point
+        self.assertIsNone(practice.find_wall([357] * 10))                    # too few runs to judge
+
+    def test_snapshot_is_taken_before_the_wall_reused_then_refreshed_and_dropped_when_solved(self):
+        import practice
+        healthy = {"pitch": .1, "speed": 12, "grounded": True, "fuel": .8}
+        with tempfile.TemporaryDirectory() as work:
+            drill = practice.Practice(Path(work))
+            drill.update([357] * 40)
+            self.assertFalse(drill.wants_snapshot(300, healthy))       # too early
+            self.assertFalse(drill.wants_snapshot(330, dict(healthy, pitch=1.2)))
+            self.assertTrue(drill.wants_snapshot(330, healthy))
+            drill.saved(330)
+            restarted = practice.Practice(Path(work))                  # survives a trainer restart
+            restarted.update([357] * 40)
+            self.assertTrue(restarted.ready())
+            for _ in range(practice.REFRESH):
+                drill.used()
+            self.assertFalse(drill.ready())
+            self.assertTrue(drill.wants_snapshot(331, healthy))
+            drill.saved(331)
+            drill.update([357] * 10 + [531] * 40)                       # 357 m is solved
+            self.assertFalse(drill.ready())
+            self.assertEqual(drill.checkpoint, 501)
+
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_log_gains_start_column_and_practice_runs_do_not_count_as_full_runs(self):
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / "episodes.csv"
+            log.write_text(",".join(dqn.LOG_HEADER[:-1]) + "\n1,357,crash,40,400,0.03,400,357,t\n")
+            dqn.migrate_log(log)
+            dqn.migrate_log(log)
+            with log.open("a", encoding="utf-8") as file:
+                file.write("2,560,crash,30,300,0.1,700,560,t,331\n")
+            self.assertEqual(log.read_text().splitlines()[0], ",".join(dqn.LOG_HEADER))
+            self.assertEqual(dqn.full_run_distances(log), [357])
+
+    def test_snapshot_pause_does_not_count_towards_the_stuck_timer(self):
+        env = real.RealHill.__new__(real.RealHill)
+        env.tracker = real.Tracker.__new__(real.Tracker)
+        real.Tracker.reset(env.tracker)
+        env.tracker.accepted_t = env.tracker.last_t = 100.0
+        env.tracker.motion.append((100.0, 5.0))
+        env.t0, env.best_time, env.next_tick = 60.0, 95.0, 100.1
+        env._shift_clock(33.0)
+        self.assertEqual((env.t0, env.best_time, env.next_tick), (93.0, 128.0, 133.1))
+        self.assertEqual(env.tracker.motion[0], (133.0, 5.0))
+        self.assertEqual(env.tracker.accepted_t, 133.0)
+
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_stop_file_ends_training_between_episodes(self):
         with tempfile.TemporaryDirectory() as work:

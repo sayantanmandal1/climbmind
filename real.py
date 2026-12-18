@@ -20,7 +20,9 @@ from statistics import median
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import device
 import vision
+from emulator import BRAKE, GAS
 from game import Session, countryside_run, in_run
 
 STEP = 0.1                      # seconds per decision, same as the simulator DT
@@ -155,6 +157,13 @@ class Tracker:
         return f
 
 
+def snapshot_command(action, name):
+    """Emulator console snapshot save/load; the console answers KO (exit code 0) on failure."""
+    result = device.adb("emu", "avd", "snapshot", action, name, timeout=240, text=True)
+    if "KO" in result.stdout or "OK" not in result.stdout:
+        raise RuntimeError(result.stdout.strip() or result.stderr.strip())
+
+
 class Recorder:
     """Streams annotated frames into a small H.264 file (about 1-2 MB per minute)."""
 
@@ -211,6 +220,66 @@ class RealHill:
         self.t0 = self.next_tick = time.time()
         self.peak, self.best_time, self.off_run, self.end = 0, self.t0, 0, ""
         self.position, self.last_odometer = 0.0, 0.0
+        self.flipped = 0
+        self.steps = 0
+        self.frame = frame
+        return self.tracker.update(frame, self.t0)
+
+    def _shift_clock(self, dt):
+        """The emulator is frozen while a snapshot is written; that time is not driving time."""
+        tr = self.tracker
+        self.t0 += dt
+        self.best_time += dt
+        self.next_tick += dt
+        if tr.accepted_t is not None:
+            tr.accepted_t += dt
+        if tr.last_t is not None:
+            tr.last_t += dt
+        tr.motion = deque(((t + dt, m) for t, m in tr.motion), maxlen=tr.motion.maxlen)
+        tr.history = deque(((t + dt, d) for t, d in tr.history), maxlen=tr.history.maxlen)
+
+    def save_snapshot(self, name):
+        """Saves the running game (~30 s, the guest is paused meanwhile). Returns success."""
+        self.session.emu.release()
+        start = time.time()
+        try:
+            snapshot_command("save", name)
+        except Exception as error:
+            print(f"snapshot save failed: {error!r}", flush=True)
+            return False
+        finally:
+            self._shift_clock(time.time() - start)
+        return True
+
+    def reset_from(self, name, distance):
+        """Restarts from a saved snapshot at `distance` m. Returns None if it cannot be trusted."""
+        emu = self.session.emu
+        emu.release()
+        try:
+            snapshot_command("load", name)
+        except Exception as error:
+            print(f"snapshot load failed: {error!r}", flush=True)
+            return None
+        # the snapshot was taken with a pedal down: lift both so the guest matches our state
+        emu.pressed = {}
+        emu._touch({1: (*GAS, 0), 2: (*BRAKE, 0)})
+        deadline = time.time() + 15
+        reading = None
+        while time.time() < deadline:
+            frame = self.session.frame()
+            if in_run(frame) and countryside_run(frame):
+                reading = self.tracker.reader.read(frame)
+                if reading is not None and abs(reading - distance) <= HUD_DISTANCE_MARGIN + 2:
+                    break
+            time.sleep(.2)
+        else:
+            print(f"snapshot {name} did not resume at {distance} m (HUD {reading})", flush=True)
+            return None
+        self.tracker.reset()
+        self.tracker.distance = reading
+        self.t0 = self.next_tick = time.time()
+        self.peak, self.best_time, self.off_run, self.end = reading, self.t0, 0, ""
+        self.position, self.last_odometer = float(reading), 0.0
         self.flipped = 0
         self.steps = 0
         self.frame = frame

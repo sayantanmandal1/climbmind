@@ -23,11 +23,15 @@ import numpy as np
 import torch
 from torch import nn
 
+import practice
 import real
 from game import Session
+from practice import Practice
 from real import ACTIONS, NAMES, RealHill, Recorder
 
 STOP_FILE = Path(__file__).resolve().parent / "runs" / "game" / "STOP"
+LOG_HEADER = ("episode", "distance_m", "end", "seconds", "steps", "epsilon", "transitions", "best_m",
+              "wall_time", "start_m")
 
 DIM = 12
 NSTEP, GAMMA = 8, .975
@@ -195,8 +199,10 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
             f"Q[brake {qv[0]:5.2f} coast {qv[1]:5.2f} gas {qv[2]:5.2f}]"]
 
 
-def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None):
-    f = env.reset()
+def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
+         first=None, on_step=None):
+    """first: features of an already-started run (wall practice); on_step(env, f) runs each tick."""
+    f = env.reset() if first is None else first
     prev = 0
     x = features(f, prev)
     window, trace = deque(), []
@@ -240,6 +246,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
                 agent.learn(1)
         trace.append((round(time.time() - env.t0, 2), f["distance"], action, round(f["pitch"], 3),
                       round(f["speed"], 2), round(f["fuel"], 3)))
+        if on_step is not None and not env.end:
+            on_step(env, f)
         x, prev = next_x, action
         if real.HEARTBEAT is not None and env.steps % 50 == 0:
             real.HEARTBEAT.touch()
@@ -294,6 +302,31 @@ def seed_elite(agent, log_path):
             previous = stop
 
 
+def migrate_log(path):
+    """Adds the start_m column (0 = full run from the start line) to logs written before practice."""
+    if not path.exists():
+        return
+    with path.open(newline="", encoding="utf-8") as file:
+        rows = list(csv.reader(file))
+    if not rows or rows[0] == list(LOG_HEADER):
+        return
+    if rows[0] != list(LOG_HEADER[:-1]):
+        raise SystemExit(f"{path}: unexpected header {rows[0]}")
+    temp = path.with_suffix(".tmp")
+    with temp.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(LOG_HEADER)
+        writer.writerows(row + ["0"] for row in rows[1:])
+    temp.replace(path)
+
+
+def full_run_distances(path):
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as file:
+        return [int(r["distance_m"]) for r in csv.DictReader(file) if int(r.get("start_m") or 0) == 0]
+
+
 def train(args):
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "traces").mkdir(exist_ok=True)
@@ -317,12 +350,14 @@ def train(args):
           f"elite replay {agent.elite.size} transitions", flush=True)
     env = RealHill(Session())
     rng = random.Random(int(time.time()))
+    migrate_log(log_path)
+    full_runs = full_run_distances(log_path)
+    drill = Practice(args.output) if args.practice else None
     new_log = not log_path.exists()
     with log_path.open("a", newline="", encoding="utf-8") as log:
         writer = csv.writer(log)
         if new_log:
-            writer.writerow(("episode", "distance_m", "end", "seconds", "steps", "epsilon", "transitions",
-                             "best_m", "wall_time"))
+            writer.writerow(LOG_HEADER)
         for _ in range(args.episodes):
             if STOP_FILE.exists():
                 print("STOP file found: exiting between episodes", flush=True)
@@ -331,19 +366,42 @@ def train(args):
             episode = agent.episode
             epsilon = max(args.min_epsilon, args.epsilon * math.exp(-episode / args.decay))
             record = episode == 1 or episode % args.record_every == 0
+            first, start_m, hook = None, 0, None
+            if drill is not None:
+                drill.update(full_runs)
+                if drill.ready() and rng.random() < practice.SHARE:
+                    first = env.reset_from(practice.SNAPSHOT, drill.state["distance"])
+                    if first is None:
+                        drill.discard()
+                    else:
+                        drill.used()
+                        start_m = drill.state["distance"]
+                        epsilon = max(epsilon, practice.EPSILON)
+                else:
+                    def hook(env, f):
+                        if drill.wants_snapshot(env.peak, f) and env.save_snapshot(practice.SNAPSHOT):
+                            drill.saved(env.peak)
+                            print(f"wall practice: snapshot at {env.peak} m before the {drill.wall} m wall",
+                                  flush=True)
+            kind = "PRACTICE" if start_m else "TRAIN"
             recorder = Recorder(args.output / "video" / f"ep{episode:05d}.mp4") if record else None
             start = agent.replay.pos
             try:
-                result = play(env, agent, episode, "TRAIN", epsilon, True, recorder, args.time_limit, rng)
+                result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
+                              first=first, on_step=hook)
             finally:
                 if recorder is not None:
                     recorder.close()
+            if not start_m:
+                full_runs.append(result["distance"])
+            result["start_m"] = start_m
             elite = agent.remember(result["distance"], start, agent.replay.pos)
             loss = agent.learn(args.updates)     # extra replay while the game reloads
             new_best = result["distance"] > agent.best
             agent.best = max(agent.best, result["distance"])
             writer.writerow((episode, result["distance"], result["end"], result["seconds"], result["steps"],
-                             round(epsilon, 4), agent.replay.size, agent.best, time.strftime("%Y-%m-%d %H:%M:%S")))
+                             round(epsilon, 4), agent.replay.size, agent.best, time.strftime("%Y-%m-%d %H:%M:%S"),
+                             start_m))
             log.flush()
             (args.output / "traces" / f"ep{episode:05d}.json").write_text(json.dumps(result))
             agent.save()
@@ -351,7 +409,7 @@ def train(args):
                 agent.save("best")
             print(f"{episode:>5} | {result['distance']:>5} m | {result['end']:<11} | {result['seconds']:>6.1f}s | "
                   f"explore {epsilon:4.0%} | best {agent.best} m | loss {loss if loss is None else round(loss, 4)}"
-                  f"{' | ELITE' if elite else ''}",
+                  f"{' | ELITE' if elite else ''}{f' | PRACTICE from {start_m} m' if start_m else ''}",
                   flush=True)
             if args.eval_every and episode % args.eval_every == 0:
                 exam(args, env, agent)
@@ -394,6 +452,8 @@ def main():
     parser.add_argument("--eval-every", type=int, default=25)
     parser.add_argument("--eval-runs", type=int, default=3)
     parser.add_argument("--exam-limit", type=float, default=1800, help="seconds per exam run")
+    parser.add_argument("--no-practice", dest="practice", action="store_false",
+                        help="never restart training episodes from the wall-practice snapshot")
     args = parser.parse_args()
     if args.episodes < 1:
         parser.error("--episodes must be positive")
