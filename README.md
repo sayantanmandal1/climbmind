@@ -1,0 +1,62 @@
+# Hill Lab
+
+A reproducible reinforcement-learning experiment in an original uphill-driving simulator. This is the simulator phase, not an Android game bot. The simulated and Android games have different physics, and this policy expects structured observations, not raw screenshots.
+
+## Run on Windows
+
+From this directory, using the configured Python environment:
+
+```powershell
+& '.\.venv\Scripts\python.exe' -m unittest -v
+& '.\.venv\Scripts\python.exe' '.\lab.py' train --episodes 4500 --interval 250
+& '.\.venv\Scripts\python.exe' '.\lab.py' evaluate
+& '.\.venv\Scripts\python.exe' '.\lab.py' stress --target 3000
+& '.\.venv\Scripts\python.exe' '.\report.py' '.\runs\first'
+```
+
+During training, the terminal and `runs\first\progress.csv` show validation results on a fixed set of 12 hills. Resume with, for example, `train --resume --episodes 9000 --interval 250`. The episode total includes previous attempts. The latest policy is saved at each logging interval; the best checkpoint is selected by validation completion count, then median distance. Episodes after the last checkpoint are replayed deterministically on resume.
+
+`evaluation.json` records results from 24 separate test hills for both the gas-only and learned controllers. `stress-3000.json` uses a third, separate set of hills with a longer distance limit. `dashboard.html` is a standalone report with the learning curve and interactive side-by-side-condition replays on the first test hill. A successful finite run is not evidence of infinite play.
+
+## Narrated video
+
+Install the optional video dependency with `& '.\.venv\Scripts\python.exe' -m pip install '.[video]'`. With FFmpeg on PATH, run:
+
+```powershell
+& '.\.venv\Scripts\python.exe' '.\video.py' '.\runs\first'
+```
+
+This exports a compressed H.264 MP4 with offline Windows synthetic narration, on-screen captions, an animated training curve, and replays of both controllers. It reconstructs the simulator experiment from saved metrics and trajectories; it is not a continuous screen recording.
+
+## Android verification
+
+Use the genuinely installed original Hill Climb Racing on a dedicated Android emulator. Keep the vehicle, stage, and upgrades fixed for measurements and avoid account, store, or leaderboard interactions. The simulator policy is not ready to drive the actual game: the Android phase requires calibrating reliable visual observations, distance scoring, control timing, and restart detection before training or comparing actual-game runs.
+
+After the emulator is booted and the game is open, verify the connection with
+`& '.\.venv\Scripts\python.exe' '.\android_probe.py'`. Add `--frame '.\runs\countryside.png'`
+to save one calibration frame. This probe does not send game inputs.
+
+The Android DQN learns from the real game through emulator frames. Resume the Countryside
+run with `& '.\.venv\Scripts\python.exe' '.\supervise.py' --agent dqn --no-upgrades --output '.\runs\game\dqn-countryside'`
+when no other trainer is using the emulator. To initialize a fresh output directory from the
+legacy champion, add `--warm-start '.\runs\game\dqn\champion.pt'`. This keeps the policy and
+its exploration schedule, but leaves old replay, scores, and optimizer state behind. Every run
+start is checked for Countryside grass; if a daily event or another stage is on screen, the
+trainer re-selects the Countryside card in the STAGE carousel (`countryside_card.png`). Runs end
+as stuck only after 25 s without a new distance record. The HUD
+filter rejects backwards and physically implausible distance readings even if they repeat.
+Training uses six-tick exploratory pedal pulses (about
+0.6 seconds at 10 Hz); greedy exams still choose an action every tick without exploration.
+Track typical performance and repeated failures separately from the best run:
+`& '.\.venv\Scripts\python.exe' '.\status.py' '.\runs\game\dqn-countryside' 0`.
+The Android exam recordings are in `runs\game\dqn-countryside\video`; the simulator dashboard above
+does not report Android results. `runs\game\dqn` after episode 790 and all of
+`runs\game\dqn-verified` were played on other stages and are not Countryside results.
+
+The fixed-upgrade baseline contains ten no-exploration runs in
+`runs\game\dqn-countryside\baseline`. To compare a later checkpoint, stop the trainer first,
+keep the Jeep upgrades unchanged, and run another ten trials into a separate directory:
+
+```powershell
+& '.\.venv\Scripts\python.exe' '.\dqn.py' evaluate --checkpoint '.\runs\game\dqn-countryside\champion.pt' --output '.\runs\game\dqn-countryside\champion-check' --episodes 10 --time-limit 120
+```
