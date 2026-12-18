@@ -1,0 +1,115 @@
+2026-12-17 12:28:14 supervisor started (pid 37544)
+2026-12-17 13:00:18 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 13:01:00 supervisor started (pid 13524)
+2026-12-17 13:01:15 bought upgrades ['engine']; levels now {'tires': 1, 'engine': 1}
+2026-12-17 13:21:15 chunk of 25 episodes finished in 20.0 min
+2026-12-17 13:21:36 bought upgrades ['4wd', 'suspension']; levels now {'tires': 1, 'engine': 1, '4wd': 1, 'suspension': 1}
+2026-12-17 13:36:36 chunk of 25 episodes finished in 15.0 min
+2026-12-17 13:36:48 bought upgrades ['tires']; levels now {'tires': 2, 'engine': 1, '4wd': 1, 'suspension': 1}
+2026-12-17 13:50:48 chunk of 25 episodes finished in 14.0 min
+2026-12-17 13:51:54 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 13:52:56 supervisor started (pid 70380)
+2026-12-17 14:04:03 chunk of 25 episodes finished in 11.0 min
+2026-12-17 14:15:39 chunk of 25 episodes finished in 11.5 min
+2026-12-17 14:23:46 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 14:26:57 supervisor started (pid 14776)
+2026-12-17 14:42:37 chunk of 25 episodes finished in 15.5 min
+2026-12-17 14:50:21 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 14:51:15 supervisor started (pid 22108, agent dqn)
+2026-12-17 14:53:34 bought upgrades ['suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires', 'suspension', 'tires']; levels now {'tires': 12, 'engine': 1, '4wd': 1, 'suspension': 11}
+2026-12-17 15:00:35 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 15:01:32 supervisor started (pid 65472, agent dqn)
+2026-12-17 15:01:47 bought upgrades ['engine']; levels now {'tires': 2, 'engine': 2, '4wd': 1, 'suspension': 1}
+2026-12-17 15:13:17 chunk of 25 episodes finished in 11.5 min
+2026-12-17 15:26:51 chunk of 25 episodes finished in 13.5 min
+2026-12-17 15:40:27 chunk of 25 episodes finished in 13.5 min
+2026-12-17 15:42:33 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 15:42:54 supervisor started (pid 80160, agent dqn)
+2026-12-17 15:55:56 chunk of 25 episodes finished in 13.0 min
+2026-12-17 16:12:56 chunk of 25 episodes finished in 17.0 min
+2026-12-17 16:26:57 chunk of 25 episodes finished in 14.0 min
+2026-12-17 16:41:27 chunk of 25 episodes finished in 14.5 min
+2026-12-17 16:54:28 chunk of 25 episodes finished in 13.0 min
+2026-12-17 17:07:28 chunk of 25 episodes finished in 13.0 min
+2026-12-17 17:22:29 chunk of 25 episodes finished in 15.0 min
+2026-12-17 17:36:29 chunk of 25 episodes finished in 14.0 min
+2026-12-17 17:49:30 chunk of 25 episodes finished in 13.0 min
+2026-12-17 18:02:40 supervisor started (pid 35188, agent dqn)
+2026-12-17 18:02:40 STOP file found: exiting
+2026-12-17 18:03:00 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 18:03:25 supervisor started (pid 64952, agent dqn)
+2026-12-17 18:16:27 chunk of 25 episodes finished in 13.0 min
+2026-12-17 18:28:57 chunk of 25 episodes finished in 12.5 min
+2026-12-17 18:43:58 chunk of 25 episodes finished in 15.0 min
+2026-12-17 18:55:58 chunk of 25 episodes finished in 12.0 min
+2026-12-17 19:10:59 chunk of 25 episodes finished in 15.0 min
+2026-12-17 19:26:29 chunk of 25 episodes finished in 15.5 min
+2026-12-17 19:40:00 chunk of 25 episodes finished in 13.5 min
+2026-12-17 19:54:30 chunk of 25 episodes finished in 14.5 min
+2026-12-17 20:09:01 chunk of 25 episodes finished in 14.5 min
+2026-12-17 20:16:31 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-17 20:16:46 supervisor started (pid 16200, agent dqn)
+2026-12-17 20:17:00 bought upgrades ['4wd']; levels now {'tires': 2, 'engine': 2, '4wd': 2, 'suspension': 1}
+2026-12-17 20:31:00 chunk of 25 episodes finished in 14.0 min
+2026-12-17 20:31:13 bought upgrades ['suspension']; levels now {'tires': 2, 'engine': 2, '4wd': 2, 'suspension': 2}
+2026-12-17 20:46:13 chunk of 25 episodes finished in 15.0 min
+2026-12-17 20:46:26 bought upgrades ['tires']; levels now {'tires': 3, 'engine': 2, '4wd': 2, 'suspension': 2}
+2026-12-17 21:01:56 chunk of 25 episodes finished in 15.5 min
+2026-12-17 21:02:06 bought upgrades ['engine']; levels now {'tires': 3, 'engine': 3, '4wd': 2, 'suspension': 2}
+2026-12-17 21:18:06 chunk of 25 episodes finished in 16.0 min
+2026-12-17 21:18:19 bought upgrades ['4wd']; levels now {'tires': 3, 'engine': 3, '4wd': 3, 'suspension': 2}
+2026-12-17 21:34:19 chunk of 25 episodes finished in 16.0 min
+2026-12-17 21:34:29 bought upgrades ['suspension']; levels now {'tires': 3, 'engine': 3, '4wd': 3, 'suspension': 3}
+2026-12-17 21:52:00 chunk of 25 episodes finished in 17.5 min
+2026-12-17 21:52:10 bought upgrades ['tires']; levels now {'tires': 4, 'engine': 3, '4wd': 3, 'suspension': 3}
+2026-12-17 22:14:40 chunk of 25 episodes finished in 22.5 min
+2026-12-17 22:14:51 bought upgrades ['engine']; levels now {'tires': 4, 'engine': 4, '4wd': 3, 'suspension': 3}
+2026-12-17 22:35:21 chunk of 25 episodes finished in 20.5 min
+2026-12-17 22:52:29 chunk of 25 episodes finished in 17.0 min
+2026-12-17 23:17:06 chunk of 25 episodes finished in 24.5 min
+2026-12-17 23:17:22 bought upgrades ['4wd']; levels now {'tires': 4, 'engine': 4, '4wd': 4, 'suspension': 3}
+2026-12-17 23:41:23 chunk of 25 episodes finished in 24.0 min
+2026-12-17 23:41:35 bought upgrades ['suspension']; levels now {'tires': 4, 'engine': 4, '4wd': 4, 'suspension': 4}
+2026-12-18 00:07:35 chunk of 25 episodes finished in 26.0 min
+2026-12-18 00:07:48 bought upgrades ['tires']; levels now {'tires': 5, 'engine': 4, '4wd': 4, 'suspension': 4}
+2026-12-18 00:29:18 chunk of 25 episodes finished in 21.5 min
+2026-12-18 00:29:30 bought upgrades ['engine']; levels now {'tires': 5, 'engine': 5, '4wd': 4, 'suspension': 4}
+2026-12-18 00:45:01 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-18 00:57:55 supervisor started (pid 22680, agent dqn)
+2026-12-18 01:13:56 chunk of 25 episodes finished in 16.0 min
+2026-12-18 01:24:27 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-18 01:51:16 supervisor started (pid 23492, agent dqn)
+2026-12-18 02:16:48 chunk of 25 episodes finished in 25.5 min
+2026-12-18 02:40:48 chunk of 25 episodes finished in 24.0 min
+2026-12-18 03:03:18 chunk of 25 episodes finished in 22.5 min
+2026-12-18 03:23:19 chunk of 25 episodes finished in 20.0 min
+2026-12-18 03:45:49 chunk of 25 episodes finished in 22.5 min
+2026-12-18 04:06:50 chunk of 25 episodes finished in 21.0 min
+2026-12-18 04:28:20 chunk of 25 episodes finished in 21.5 min
+2026-12-18 04:50:20 chunk of 25 episodes finished in 22.0 min
+2026-12-18 05:08:51 chunk of 25 episodes finished in 18.5 min
+2026-12-18 05:32:21 chunk of 25 episodes finished in 23.5 min
+2026-12-18 05:58:52 chunk of 25 episodes finished in 26.5 min
+2026-12-18 06:21:22 chunk of 25 episodes finished in 22.5 min
+2026-12-18 06:44:22 chunk of 25 episodes finished in 23.0 min
+2026-12-18 07:06:23 chunk of 25 episodes finished in 22.0 min
+2026-12-18 07:32:23 chunk of 25 episodes finished in 26.0 min
+2026-12-18 07:53:54 chunk of 25 episodes finished in 21.5 min
+2026-12-18 08:17:24 chunk of 25 episodes finished in 23.5 min
+2026-12-18 08:44:54 chunk of 25 episodes finished in 27.5 min
+2026-12-18 09:12:55 chunk of 25 episodes finished in 28.0 min
+2026-12-18 09:38:25 chunk of 25 episodes finished in 25.5 min
+2026-12-18 10:03:56 chunk of 25 episodes finished in 25.5 min
+2026-12-18 10:16:26 trainer exited with code 1 after 750s (failures in 30 min: 1)
+2026-12-18 10:49:12 chunk of 25 episodes finished in 32.5 min
+2026-12-18 11:01:42 trainer exited with code 1 after 750s (failures in 30 min: 1)
+2026-12-18 11:18:58 trainer exited with code 1 after 1020s (failures in 30 min: 2)
+2026-12-18 11:21:29 trainer exited with code 1 after 120s (failures in 30 min: 3)
+2026-12-18 11:21:29 repeated failures: forcing emulator cold boot
+2026-12-18 11:21:46 emulator not responding: cold boot
+2026-12-18 11:23:27 emulator booted and game launched
+2026-12-18 11:48:57 chunk of 25 episodes finished in 25.5 min
+2026-12-18 12:12:28 chunk of 25 episodes finished in 23.5 min
+2026-12-18 12:38:29 chunk of 25 episodes finished in 26.0 min
+2026-12-18 13:03:29 chunk of 25 episodes finished in 25.0 min
+2026-12-18 13:30:00 chunk of 25 episodes finished in 26.5 min

@@ -1,0 +1,9 @@
+episode,median_m,max_m,distances,ends,wall_time
+25,32,189,27 189 32,stuck;stuck;stuck,2026-12-17 12:45:03
+50,61,273,61 20 273,crash;stuck;crash,2026-12-17 13:06:23
+75,46,122,46 122 46,crash;out of fuel;crash,2026-12-17 13:26:29
+100,55,85,55 54 85,crash;stuck;stuck,2026-12-17 13:40:36
+125,24,62,24 24 62,crash;crash;stuck,2026-12-17 13:55:16
+150,62,84,62 84 24,stuck;stuck;stuck,2026-12-17 14:06:56
+175,85,91,56 91 85,crash;crash;stuck,2026-12-17 14:17:59
+200,48,50,48 0 50,crash;stuck;crash,2026-12-17 14:34:13
