@@ -51,11 +51,13 @@ as stuck only after 25 s without a new distance record. The HUD
 filter rejects backwards and physically implausible distance readings even if they repeat.
 Training uses six-tick exploratory pedal pulses (about
 0.6 seconds at 10 Hz); greedy exams still choose an action every tick without exploration.
-Wall practice (`practice.py`, disable with `dqn.py train --no-practice`) finds the distance where most
+Wall practice (`practice.py`, opt-in with `dqn.py train --practice`) finds the distance where most
 recent full runs die, saves an emulator snapshot about 30 m before it during a healthy run, and
 starts half of the training episodes from that snapshot with 10% exploration. The snapshot is
 re-taken every 20 uses and dropped once the wall moves. `episodes.csv` records the start distance
-in `start_m` (0 = full run); exams always start from 0 m. To pause training, create
+in `start_m` (0 = full run); exams always start from 0 m. It is off by default: with the emulator
+on `-gpu host`, loading a snapshot left the game display frozen (episodes 1633-1639). The trainer
+exits after three 0 m runs in a row so the supervisor cold-boots a frozen emulator. To pause training, create
 `runs\game\STOP`: the trainer finishes its current episode before it exits.
 Track typical performance and repeated failures separately from the best run:
 `& '.\.venv\Scripts\python.exe' '.\status.py' '.\runs\game\dqn-countryside' 0`.

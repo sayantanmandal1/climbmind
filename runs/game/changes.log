@@ -33,3 +33,12 @@ v9 2026-12-18 wall practice + graceful STOP (output runs\game\dqn-countryside)
 - Found: supervisor STOP killed the trainer mid-run. Now the trainer exits between episodes.
 - A manual snapshot save at 14:17 froze the guest for 33 s; a 5 s gRPC touch timed out and
   exam 1600 was lost (the trainer saves snapshots itself now, so nothing else waits on gRPC).
+
+v9.1 2026-12-18 wall practice turned off
+- First live practice: saves failed on a reply-parsing bug (fixed, 772ec02). After the fix the
+  snapshot at 327 m saved, but every load under -gpu host froze the game display; practice runs
+  stalled at 328 m and the following normal runs (1634-1639) read 0 m. The guest was alive but the
+  screen never changed until a cold boot.
+- Practice is now opt-in (--practice). Trainer exits after 3 consecutive 0 m runs so the
+  supervisor's failure counter cold-boots the emulator. Training resumed from episode 1639 without
+  practice. ~1500 frozen-frame transitions entered replay (0.5% of 300k).
