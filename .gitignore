@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Large or constantly changing training artefacts
+runs/**/video/
+runs/**/traces/
+runs/**/*.mp4
+runs/**/*.npz
+runs/**/*.npy
+runs/**/heartbeat
+runs/STOP
+runs/**/STOP
