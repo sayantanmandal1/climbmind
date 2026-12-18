@@ -42,3 +42,11 @@ v9.1 2026-12-18 wall practice turned off
 - Practice is now opt-in (--practice). Trainer exits after 3 consecutive 0 m runs so the
   supervisor's failure counter cold-boots the emulator. Training resumed from episode 1639 without
   practice. ~1500 frozen-frame transitions entered replay (0.5% of 300k).
+
+v9.2 2026-12-19 gradual upgrades back on
+- Episodes 1651-2250: share past the 518 m dip rose 0% -> 14% per 100 runs, share > 500 m
+  11% -> 30%; best 701 m (out of fuel). Median still ~360 (357 m crest still fails ~60%).
+- New frontier: 537 m climb where the car stalls at full throttle (v 14 -> 0 m/s, rolls back,
+  flips). That is a power/traction limit, not a policy choice. 600 m: forward flips after a dip.
+- Re-enabled upgrades at one purchase every 4 chunks (--upgrade-every 4), least-upgraded part first
+  (4wd, suspension at 4; engine, tires at 5).

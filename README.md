@@ -41,7 +41,8 @@ After the emulator is booted and the game is open, verify the connection with
 to save one calibration frame. This probe does not send game inputs.
 
 The Android DQN learns from the real game through emulator frames. Resume the Countryside
-run with `& '.\.venv\Scripts\python.exe' '.\supervise.py' --agent dqn --no-upgrades --output '.\runs\game\dqn-countryside'`
+run with `& '.\.venv\Scripts\python.exe' '.\supervise.py' --agent dqn --upgrade-every 4 --output '.\runs\game\dqn-countryside'`
+(one car upgrade every 4 chunks, about every 100 episodes, so the policy can adapt between purchases; add `--no-upgrades` to freeze the car)
 when no other trainer is using the emulator. To initialize a fresh output directory from the
 legacy champion, add `--warm-start '.\runs\game\dqn\champion.pt'`. This keeps the policy and
 its exploration schedule, but leaves old replay, scores, and optimizer state behind. Every run
