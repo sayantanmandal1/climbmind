@@ -2,6 +2,10 @@
 
 A reproducible reinforcement-learning experiment in an original uphill-driving simulator. This is the simulator phase, not an Android game bot. The simulated and Android games have different physics, and this policy expects structured observations, not raw screenshots.
 
+## Large training files
+
+Episode videos, replay/elite buffers (`.npz`), calibration recordings and per-episode traces are excluded by `.gitignore` because the trainer rewrites them constantly. A full snapshot is attached to the [artifacts-2026-12-18 release](https://github.com/sayantanmandal1/climbmind/releases/tag/artifacts-2026-12-18); extract it in this directory with `tar -xzf climbmind-training-artifacts.tar.gz`.
+
 ## Run on Windows
 
 From this directory, using the configured Python environment:
