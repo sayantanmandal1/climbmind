@@ -21,3 +21,15 @@ v8 2026-12-18 stage lock + longer stuck window (output runs\game\dqn-countryside
   STUCK_SECONDS 10 -> 25.
 - Countryside baseline of dqn\champion.pt (10 greedy, 300 s cap): 141,140,143,340,276,332,357,
   273,142,519 m; median 274.5 m. Repeated failure: crash at ~141 m (4/10).
+
+v9 2026-12-18 wall practice + graceful STOP (output runs\game\dqn-countryside)
+- Progress ep851-1600 (750 runs): runs > 500 m rose from 6% to 22% per 100, best 603 m, but the
+  median stayed at 357 m. Last 300 runs: 119 died at 350-359 m, second cluster 510-537 m.
+- Traces: runs that clear 357 m reach 348 m on full gas at 15-23 m/s; failures arrive slowly,
+  brake repeatedly, stall on the slope, roll back and nose over (pitch -> -2.4 rad).
+- Each full run reaches the crest once per ~40 s. Emulator snapshots: save ~33 s (guest paused),
+  load ~16 s, frames/touch fine after load. practice.py snapshots ~30 m before the wall and
+  restarts 50% of training episodes there (10% exploration, refreshed every 20 uses).
+- Found: supervisor STOP killed the trainer mid-run. Now the trainer exits between episodes.
+- A manual snapshot save at 14:17 froze the guest for 33 s; a 5 s gRPC touch timed out and
+  exam 1600 was lost (the trainer saves snapshots itself now, so nothing else waits on gRPC).
