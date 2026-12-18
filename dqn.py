@@ -30,6 +30,7 @@ from practice import Practice
 from real import ACTIONS, NAMES, RealHill, Recorder
 
 STOP_FILE = Path(__file__).resolve().parent / "runs" / "game" / "STOP"
+DEAD_RUNS = 3  # consecutive 0 m runs mean the game is frozen; exit so the supervisor reboots it
 LOG_HEADER = ("episode", "distance_m", "end", "seconds", "steps", "epsilon", "transitions", "best_m",
               "wall_time", "start_m")
 
@@ -354,6 +355,7 @@ def train(args):
     full_runs = full_run_distances(log_path)
     drill = Practice(args.output) if args.practice else None
     new_log = not log_path.exists()
+    dead = 0
     with log_path.open("a", newline="", encoding="utf-8") as log:
         writer = csv.writer(log)
         if new_log:
@@ -413,6 +415,9 @@ def train(args):
                   flush=True)
             if args.eval_every and episode % args.eval_every == 0:
                 exam(args, env, agent)
+            dead = dead + 1 if result["distance"] == 0 else 0
+            if dead >= DEAD_RUNS:
+                raise SystemExit(f"{dead} runs in a row ended at 0 m: the game looks frozen")
 
 
 def evaluate(args):

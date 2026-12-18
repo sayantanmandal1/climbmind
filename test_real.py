@@ -335,6 +335,20 @@ class WallPracticeTests(unittest.TestCase):
                 dqn.train(args)
             play.assert_not_called()
 
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_trainer_exits_when_runs_keep_ending_at_zero(self):
+        with tempfile.TemporaryDirectory() as work:
+            args = Mock(output=Path(work) / "run", memory=10, warm_start=None, practice=False, episodes=10,
+                        eval_every=0, record_every=1000, updates=0, epsilon=.1, min_epsilon=.03, decay=100,
+                        time_limit=None)
+            zero = {"distance": 0, "end": "stuck", "seconds": 25.0, "steps": 250}
+            with unittest.mock.patch.object(dqn, "STOP_FILE", Path(work) / "STOP"), \
+                    unittest.mock.patch.object(dqn, "RealHill"), unittest.mock.patch.object(dqn, "Session"), \
+                    unittest.mock.patch.object(dqn, "play", side_effect=lambda *a, **k: dict(zero)) as play:
+                with self.assertRaises(SystemExit):
+                    dqn.train(args)
+            self.assertEqual(play.call_count, dqn.DEAD_RUNS)
+
 
 if __name__ == "__main__":
     unittest.main()
