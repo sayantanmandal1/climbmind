@@ -315,6 +315,14 @@ class WallPracticeTests(unittest.TestCase):
         self.assertEqual(env.tracker.motion[0], (133.0, 5.0))
         self.assertEqual(env.tracker.accepted_t, 133.0)
 
+    def test_snapshot_command_reads_the_console_reply_string(self):
+        with unittest.mock.patch.object(real.device, "adb", return_value="OK\r\n") as adb:
+            real.snapshot_command("save", "wall")
+        adb.assert_called_once_with("emu", "avd", "snapshot", "save", "wall", timeout=240, text=True)
+        with unittest.mock.patch.object(real.device, "adb", return_value="KO: no such snapshot\r\nOK\r\n"):
+            with self.assertRaises(RuntimeError):
+                real.snapshot_command("load", "wall")
+
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_stop_file_ends_training_between_episodes(self):
         with tempfile.TemporaryDirectory() as work:

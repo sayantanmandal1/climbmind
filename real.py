@@ -159,9 +159,9 @@ class Tracker:
 
 def snapshot_command(action, name):
     """Emulator console snapshot save/load; the console answers KO (exit code 0) on failure."""
-    result = device.adb("emu", "avd", "snapshot", action, name, timeout=240, text=True)
-    if "KO" in result.stdout or "OK" not in result.stdout:
-        raise RuntimeError(result.stdout.strip() or result.stderr.strip())
+    reply = device.adb("emu", "avd", "snapshot", action, name, timeout=240, text=True)
+    if "KO" in reply or "OK" not in reply:
+        raise RuntimeError(reply.strip() or f"empty reply to snapshot {action}")
 
 
 class Recorder:
