@@ -113,3 +113,14 @@
 2026-12-18 12:38:29 chunk of 25 episodes finished in 26.0 min
 2026-12-18 13:03:29 chunk of 25 episodes finished in 25.0 min
 2026-12-18 13:30:00 chunk of 25 episodes finished in 26.5 min
+2026-12-18 13:55:30 chunk of 25 episodes finished in 25.5 min
+2026-12-18 14:18:01 trainer exited with code 1 after 1350s (failures in 30 min: 1)
+2026-12-18 14:19:46 STOP file found: stopping trainer (progress is checkpointed every episode)
+2026-12-18 14:21:40 supervisor started (pid 70336, agent dqn)
+2026-12-18 14:49:06 supervisor started (pid 47632, agent dqn)
+2026-12-18 14:54:40 STOP file found: letting the trainer finish its current episode
+2026-12-18 14:55:08 supervisor started (pid 58920, agent dqn)
+2026-12-18 15:03:12 STOP file found: letting the trainer finish its current episode
+2026-12-18 15:09:18 emulator not responding: cold boot
+2026-12-18 15:11:28 emulator booted and game launched
+2026-12-18 15:11:50 supervisor started (pid 32692, agent dqn)

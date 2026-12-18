@@ -27,3 +27,5 @@ episode,median_m,max_m,distances,ends,wall_time
 1500,476,531,531 357 476,stuck;crash;crash,2026-12-18 12:33:47
 1525,360,456,456 360 359,crash;crash;crash,2026-12-18 13:01:16
 1550,518,531,518 531 359,stuck;crash;crash,2026-12-18 13:26:16
+1575,358,360,357 358 360,crash;crash;crash,2026-12-18 13:51:03
+1625,359,359,132 359 359,crash;crash;crash,2026-12-18 14:48:12
