@@ -452,8 +452,9 @@ def main():
     parser.add_argument("--eval-every", type=int, default=25)
     parser.add_argument("--eval-runs", type=int, default=3)
     parser.add_argument("--exam-limit", type=float, default=1800, help="seconds per exam run")
-    parser.add_argument("--no-practice", dest="practice", action="store_false",
-                        help="never restart training episodes from the wall-practice snapshot")
+    parser.add_argument("--practice", action="store_true",
+                        help="restart some training episodes from a wall snapshot (freezes the game "
+                             "under -gpu host on Windows, so it is off by default)")
     args = parser.parse_args()
     if args.episodes < 1:
         parser.error("--episodes must be positive")
