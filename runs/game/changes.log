@@ -50,3 +50,12 @@ v9.2 2026-12-19 gradual upgrades back on
   flips). That is a power/traction limit, not a policy choice. 600 m: forward flips after a dip.
 - Re-enabled upgrades at one purchase every 4 chunks (--upgrade-every 4), least-upgraded part first
   (4wd, suspension at 4; engine, tires at 5).
+
+v9.3 2026-12-20 emulator lag watchdog
+- Gradual upgrades work: best 701 -> 847 m; runs past 610 m 2% -> 23-29% per 100; levels now
+  tires 8, engine 8, 4wd 7, suspension 7. The 537 m full-throttle stall is mostly solved.
+- Episodes 2651-3150 (10:27-18:20 on 12-19): emulator degraded (100 m took 10.3 s vs 7.5 s,
+  ~5% frozen frames); median fell to 274 m. The 18:26 cold boot restored it at once.
+- Supervisor now cold-boots when the chunk's median stale-frame share > 2% (flags exactly that
+  window on historical traces, no false positives).
+- Frontiers now: 530 m crest, 650 m, 730-750 m crash clusters; 790 m runs out of fuel.
