@@ -151,3 +151,80 @@
 2026-12-19 02:24:19 STOP file found: letting the trainer finish its current episode
 2026-12-19 02:29:02 supervisor started (pid 10180, agent dqn)
 2026-12-19 02:29:15 bought upgrades ['4wd']; levels now {'tires': 5, 'engine': 5, '4wd': 5, 'suspension': 4}
+2026-12-19 03:01:15 chunk of 25 episodes finished in 32.0 min
+2026-12-19 03:33:45 chunk of 25 episodes finished in 32.5 min
+2026-12-19 03:58:46 chunk of 25 episodes finished in 25.0 min
+2026-12-19 04:32:46 chunk of 25 episodes finished in 34.0 min
+2026-12-19 04:32:57 bought upgrades ['suspension']; levels now {'tires': 5, 'engine': 5, '4wd': 5, 'suspension': 5}
+2026-12-19 05:05:57 chunk of 25 episodes finished in 33.0 min
+2026-12-19 05:36:27 chunk of 25 episodes finished in 30.5 min
+2026-12-19 06:05:27 chunk of 25 episodes finished in 29.0 min
+2026-12-19 06:37:58 chunk of 25 episodes finished in 32.5 min
+2026-12-19 06:38:10 bought upgrades ['tires']; levels now {'tires': 6, 'engine': 5, '4wd': 5, 'suspension': 5}
+2026-12-19 07:03:10 chunk of 25 episodes finished in 25.0 min
+2026-12-19 07:32:41 chunk of 25 episodes finished in 29.5 min
+2026-12-19 08:09:41 chunk of 25 episodes finished in 37.0 min
+2026-12-19 08:42:41 chunk of 25 episodes finished in 33.0 min
+2026-12-19 08:42:54 bought upgrades ['engine']; levels now {'tires': 6, 'engine': 6, '4wd': 5, 'suspension': 5}
+2026-12-19 09:10:24 chunk of 25 episodes finished in 27.5 min
+2026-12-19 09:38:24 chunk of 25 episodes finished in 28.0 min
+2026-12-19 10:04:55 chunk of 25 episodes finished in 26.5 min
+2026-12-19 10:26:25 chunk of 25 episodes finished in 21.5 min
+2026-12-19 10:46:08 chunk of 25 episodes finished in 19.5 min
+2026-12-19 11:12:09 chunk of 25 episodes finished in 26.0 min
+2026-12-19 11:37:09 chunk of 25 episodes finished in 25.0 min
+2026-12-19 12:03:39 chunk of 25 episodes finished in 26.5 min
+2026-12-19 12:03:50 bought upgrades ['4wd']; levels now {'tires': 6, 'engine': 6, '4wd': 6, 'suspension': 5}
+2026-12-19 12:28:20 chunk of 25 episodes finished in 24.5 min
+2026-12-19 12:51:51 chunk of 25 episodes finished in 23.5 min
+2026-12-19 13:11:51 chunk of 25 episodes finished in 20.0 min
+2026-12-19 13:35:22 chunk of 25 episodes finished in 23.5 min
+2026-12-19 13:57:05 chunk of 25 episodes finished in 21.5 min
+2026-12-19 14:22:05 chunk of 25 episodes finished in 25.0 min
+2026-12-19 14:46:36 chunk of 25 episodes finished in 24.5 min
+2026-12-19 15:11:06 chunk of 25 episodes finished in 24.5 min
+2026-12-19 15:11:19 bought upgrades ['suspension']; levels now {'tires': 6, 'engine': 6, '4wd': 6, 'suspension': 6}
+2026-12-19 15:39:19 chunk of 25 episodes finished in 28.0 min
+2026-12-19 16:00:50 chunk of 25 episodes finished in 21.5 min
+2026-12-19 16:24:51 chunk of 25 episodes finished in 24.0 min
+2026-12-19 16:49:22 chunk of 25 episodes finished in 24.5 min
+2026-12-19 16:49:39 bought upgrades ['tires']; levels now {'tires': 7, 'engine': 6, '4wd': 6, 'suspension': 6}
+2026-12-19 17:15:09 chunk of 25 episodes finished in 25.5 min
+2026-12-19 17:38:09 chunk of 25 episodes finished in 23.0 min
+2026-12-19 18:04:10 chunk of 25 episodes finished in 26.0 min
+2026-12-19 18:20:10 trainer exited with code 1 after 960s (failures in 30 min: 1)
+2026-12-19 18:21:27 upgrade step skipped: TimeoutError('could not reach the tune menu')
+2026-12-19 18:23:27 trainer exited with code 1 after 120s (failures in 30 min: 2)
+2026-12-19 18:25:57 trainer exited with code 1 after 120s (failures in 30 min: 3)
+2026-12-19 18:25:57 repeated failures: forcing emulator cold boot
+2026-12-19 18:26:14 emulator not responding: cold boot
+2026-12-19 18:28:18 emulator booted and game launched
+2026-12-19 18:52:48 chunk of 25 episodes finished in 24.5 min
+2026-12-19 19:10:49 chunk of 25 episodes finished in 18.0 min
+2026-12-19 19:11:02 bought upgrades ['engine']; levels now {'tires': 7, 'engine': 7, '4wd': 6, 'suspension': 6}
+2026-12-19 19:35:32 chunk of 25 episodes finished in 24.5 min
+2026-12-19 20:01:32 chunk of 25 episodes finished in 26.0 min
+2026-12-19 20:29:03 chunk of 25 episodes finished in 27.5 min
+2026-12-19 20:55:03 chunk of 25 episodes finished in 26.0 min
+2026-12-19 20:55:16 bought upgrades ['4wd']; levels now {'tires': 7, 'engine': 7, '4wd': 7, 'suspension': 6}
+2026-12-19 21:19:16 chunk of 25 episodes finished in 24.0 min
+2026-12-19 21:47:17 chunk of 25 episodes finished in 28.0 min
+2026-12-19 22:11:47 chunk of 25 episodes finished in 24.5 min
+2026-12-19 22:37:18 chunk of 25 episodes finished in 25.5 min
+2026-12-19 22:37:28 bought upgrades ['suspension']; levels now {'tires': 7, 'engine': 7, '4wd': 7, 'suspension': 7}
+2026-12-19 23:06:28 chunk of 25 episodes finished in 29.0 min
+2026-12-19 23:37:59 chunk of 25 episodes finished in 31.5 min
+2026-12-20 00:04:59 chunk of 25 episodes finished in 27.0 min
+2026-12-20 00:31:30 chunk of 25 episodes finished in 26.5 min
+2026-12-20 00:31:42 bought upgrades ['tires']; levels now {'tires': 8, 'engine': 7, '4wd': 7, 'suspension': 7}
+2026-12-20 00:53:42 chunk of 25 episodes finished in 22.0 min
+2026-12-20 01:22:13 chunk of 25 episodes finished in 28.5 min
+2026-12-20 01:45:13 chunk of 25 episodes finished in 23.0 min
+2026-12-20 02:12:44 chunk of 25 episodes finished in 27.5 min
+2026-12-20 02:12:56 bought upgrades ['engine']; levels now {'tires': 8, 'engine': 8, '4wd': 7, 'suspension': 7}
+2026-12-20 02:42:26 chunk of 25 episodes finished in 29.5 min
+2026-12-20 03:08:27 chunk of 25 episodes finished in 26.0 min
+2026-12-20 03:35:08 chunk of 25 episodes finished in 26.7 min
+2026-12-20 03:40:38 STOP file found: letting the trainer finish its current episode
+2026-12-20 03:42:03 supervisor started (pid 51360, agent dqn)
+2026-12-20 03:42:18 bought upgrades ['4wd']; levels now {'tires': 8, 'engine': 8, '4wd': 8, 'suspension': 7}
