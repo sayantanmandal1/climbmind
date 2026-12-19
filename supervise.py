@@ -67,6 +67,31 @@ def boot_emulator():
     log("emulator booted and game launched")
 
 
+LAG_STALE = 0.02   # healthy emulator repeats <0.5% of frames; a degraded one ~5% (and runs ~25% slower)
+
+
+def stale_share(trace):
+    """Share of ticks whose distance, pitch and speed exactly repeat the previous tick (frozen frames)."""
+    rows = [(r[1], r[3], r[4]) for r in trace]
+    if len(rows) < 2:
+        return 0.0
+    return sum(a == b for a, b in zip(rows, rows[1:])) / (len(rows) - 1)
+
+
+def lagging(output, since):
+    """True when most episodes recorded after `since` saw frozen frames, i.e. the emulator has degraded."""
+    import json
+    import statistics
+    shares = []
+    for path in (output / "traces").glob("ep*.json"):
+        if path.stat().st_mtime >= since:
+            try:
+                shares.append(stale_share(json.loads(path.read_text())["trace"]))
+            except (OSError, ValueError, KeyError, IndexError):
+                continue
+    return len(shares) >= 5 and statistics.median(shares) > LAG_STALE
+
+
 def heal():
     if not emulator_alive():
         boot_emulator()
@@ -180,6 +205,13 @@ def main():
         if code == 0:
             log(f"chunk of {args.chunk} episodes finished in {(time.time() - t0) / 60:.1f} min")
             failures.clear()
+            if lagging(args.output, t0):
+                log("emulator lagging (frozen frames in most episodes): forcing cold boot")
+                try:
+                    device.adb("emu", "kill", timeout=20)
+                except Exception:
+                    pass
+                time.sleep(15)
             continue
         failures = [t for t in failures if time.time() - t < 1800] + [time.time()]
         log(f"trainer exited with code {code} after {time.time() - t0:.0f}s (failures in 30 min: {len(failures)})")

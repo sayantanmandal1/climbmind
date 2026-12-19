@@ -350,5 +350,25 @@ class WallPracticeTests(unittest.TestCase):
             self.assertEqual(play.call_count, dqn.DEAD_RUNS)
 
 
+class LagWatchdogTests(unittest.TestCase):
+    def write(self, folder, name, trace):
+        import json
+        (folder / name).write_text(json.dumps({"trace": trace}))
+
+    def test_flags_a_chunk_whose_episodes_repeat_frames(self):
+        import supervise
+        with tempfile.TemporaryDirectory() as work:
+            traces = Path(work) / "traces"
+            traces.mkdir()
+            smooth = [[i / 10, i, 1, 0.1 * i, 10 + i, 1.0] for i in range(100)]
+            frozen = [smooth[i - 1] if i % 10 == 0 and i else row for i, row in enumerate(smooth)]
+            for e in range(5):
+                self.write(traces, f"ep{e:05d}.json", smooth)
+            self.assertFalse(supervise.lagging(Path(work), 0))
+            for e in range(5, 11):
+                self.write(traces, f"ep{e:05d}.json", frozen)
+            self.assertTrue(supervise.lagging(Path(work), 0))
+
+
 if __name__ == "__main__":
     unittest.main()
