@@ -174,8 +174,8 @@ class RealAgentTests(unittest.TestCase):
         runs = [(357, "crash")] * 20 + [(755, "crash")] * 5 + [(900, "out of fuel")] + [(400, "crash")] * 50
         runs += [(1800, "time limit")] * 10
         self.assertEqual(dqn.hotspots(runs), [350, 400, 750])
-        self.assertTrue(dqn.near_hotspot(710, [750]))
-        self.assertFalse(dqn.near_hotspot(690, [750]))
+        self.assertTrue(dqn.near_hotspot(725, [750]))
+        self.assertFalse(dqn.near_hotspot(715, [750]))
 
         rng = Mock()
         rng.random.return_value = .02          # above the normal pulse rate, below the hot-zone rate
