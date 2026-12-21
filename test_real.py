@@ -188,6 +188,30 @@ class RealAgentTests(unittest.TestCase):
         self.assertIn(1, {step[2] for step in run["trace"]})            # inside the zone: explores
         self.assertEqual(rng.choices.call_args.kwargs["weights"], (1, 1, 1))
 
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_collapsed_policy_rolls_back_to_the_champion_once(self):
+        with tempfile.TemporaryDirectory() as work:
+            work = Path(work)
+            exams, marker = work / "exams.csv", work / "rollback.json"
+            exams.write_text("episode,median_m\n100,800\n125,300\n", encoding="utf-8")
+            self.assertFalse(dqn.should_roll_back(exams, marker, 808))       # one bad exam can be noise
+            with exams.open("a", encoding="utf-8") as file:
+                file.write("150,290\n")
+            self.assertTrue(dqn.should_roll_back(exams, marker, 808))
+            marker.write_text('{"episode": 150}')
+            with exams.open("a", encoding="utf-8") as file:
+                file.write("175,280\n")
+            self.assertFalse(dqn.should_roll_back(exams, marker, 808))       # fresh start after the rollback
+
+            champion = dqn.network()
+            dqn.torch.save({"net": champion.state_dict()}, work / "champion.pt")
+            agent = dqn.Agent(work, memory=10)
+            agent.warm = 0
+            agent.restore(work / "champion.pt")
+            self.assertTrue(dqn.torch.equal(agent.net.body[0].weight, champion[0].weight))
+            self.assertEqual(agent.warm, dqn.WARMUP)
+            self.assertEqual(float(agent.net.map.weight.abs().sum()), 0.0)
+
 
 class HudDistanceTests(unittest.TestCase):
     def test_repeated_outlier_cannot_override_reachable_peak(self):

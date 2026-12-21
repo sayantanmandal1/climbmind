@@ -41,6 +41,8 @@ MAP_STEP, MAP_CELLS = 10, 2000  # track memory: one learned vector per 10 m, up 
 NSTEP, GAMMA = 8, .975
 BATCH, LR, TAU = 128, 5e-4, .005
 MAP_LR = 5e-5                   # the memory only moves on consistent evidence, not on a few noisy visits
+WARMUP = 5000                   # a fresh Adam takes ~lr-sized steps on every weight; ramp lr up to avoid a policy shock
+ROLLBACK_RATIO = .5             # two exams below half the champion's score in a row -> reload the champion
 EXPLORE = (.2, .2, .6)          # brake, coast, gas: random actions lean towards driving forward
 EXPLORE_TICKS = 6
 ELITE_MEMORY, ELITE_BATCH, ELITE_START = 60000, 32, 1000   # self-imitation replay of the best runs
@@ -174,6 +176,19 @@ class Agent:
         self.recent = deque(maxlen=100)
         self.rng = np.random.default_rng(int(time.time()))
         self.episode, self.best, self.updates = 0, 0, 0
+        self.warm = WARMUP
+
+    def fresh_optimizers(self):
+        self.opt = torch.optim.Adam(self.net.body.parameters(), lr=LR)
+        self.map_opt = torch.optim.Adam(self.net.map.parameters(), lr=MAP_LR)
+        self.warm = WARMUP
+
+    def restore(self, path):
+        """Self-healing: go back to a known-good policy but keep every experience gathered since."""
+        net, _ = upgrade_state(torch.load(path, weights_only=True)["net"])
+        self.net.load_state_dict(net)
+        self.target.load_state_dict(net)
+        self.fresh_optimizers()
 
     def q(self, x):
         with torch.no_grad():
@@ -199,6 +214,10 @@ class Agent:
                 y = g + (GAMMA ** k) * (1 - done) * future
             pred = self.net(s).gather(1, a[:, None]).squeeze(1)
             loss = nn.functional.smooth_l1_loss(pred, y)
+            if self.warm > 0:
+                scale = 1 - self.warm / WARMUP
+                self.opt.param_groups[0]["lr"], self.map_opt.param_groups[0]["lr"] = LR * scale, MAP_LR * scale
+                self.warm -= 1
             self.opt.zero_grad()
             self.map_opt.zero_grad()
             loss.backward()
@@ -229,7 +248,7 @@ class Agent:
         torch.save({"net": self.net.state_dict(), "target": self.target.state_dict(),
                     "opt": self.opt.state_dict(), "map_opt": self.map_opt.state_dict(),
                     "episode": self.episode, "best": self.best,
-                    "updates": self.updates, "reward_version": real.REWARD_VERSION}, temp)
+                    "updates": self.updates, "warm": self.warm, "reward_version": real.REWARD_VERSION}, temp)
         temp.replace(self.output / f"{name}.pt")
         if name == "latest":
             self.replay.save(self.output / "replay.tmp.npz")
@@ -254,6 +273,7 @@ class Agent:
         if "opt" in data:   # body optimizer: the same parameter list before and after the track memory
             try:
                 self.opt.load_state_dict(data["opt"])
+                self.warm = data.get("warm", 0)
             except ValueError:   # saved while body and memory shared one optimizer
                 pass
         if "map_opt" in data:
@@ -361,6 +381,21 @@ def exam(args, env, agent):
         meta.write_text(json.dumps({"episode": agent.episode, "score": score, "distances": distances}))
     print(f"EXAM after {agent.episode}: median {score} m, runs {distances} ({', '.join(ends)})"
           f"{'  NEW CHAMPION' if score > previous else ''}", flush=True)
+    if should_roll_back(path, args.output / "rollback.json", previous):
+        agent.restore(args.output / "champion.pt")
+        (args.output / "rollback.json").write_text(json.dumps({"episode": agent.episode, "champion": previous}))
+        agent.save()
+        print(f"ROLLBACK after {agent.episode}: two exams below {ROLLBACK_RATIO:.0%} of the champion's "
+              f"{previous} m; reloaded the champion policy and kept all experience", flush=True)
+
+
+def should_roll_back(exams_path, marker, champion):
+    if champion <= 0:
+        return False
+    since = json.loads(marker.read_text())["episode"] if marker.exists() else -1
+    with exams_path.open(newline="", encoding="utf-8") as file:
+        scores = [float(r["median_m"]) for r in csv.DictReader(file) if int(r["episode"]) > since]
+    return len(scores) >= 2 and all(s < ROLLBACK_RATIO * champion for s in scores[-2:])
 
 
 def log_path_for(args):
