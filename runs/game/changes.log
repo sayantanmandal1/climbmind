@@ -70,3 +70,9 @@ v10 2026-12-21 track memory, death-spot exploration, keeper
   from 50 m before death spots (now 360, 750, 760, 790, 800 m).
 - Supervisor is single-instance (lock file); scheduled task "ClimbMind keeper" relaunches it
   every 10 min if it ever stops. Upgrades every chunk (levels tires 15, engine 12, 4wd 8, susp 12).
+v10.1 (2026-12-21 17:00) Fix the regression introduced by v10
+- Symptom: after the track-memory migration, exams fell to 278 m and 294 m; 20% of runs crashed in the 280 m dip.
+- Cause: the migration reset Adam; its first ~200 steps moved every weight by ~lr and knocked the policy off.
+- Fix: track memory gets its own slow optimizer (lr 5e-5); fresh optimizers warm up over 5000 updates.
+- Self-healing: two exams below 50% of the champion reload the champion policy, keeping all experience.
+- Applied once by hand: restored champion (episode 4775, exam median 808 m), memory zero, replay kept.
