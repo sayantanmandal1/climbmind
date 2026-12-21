@@ -76,3 +76,13 @@ v10.1 (2026-12-21 17:00) Fix the regression introduced by v10
 - Fix: track memory gets its own slow optimizer (lr 5e-5); fresh optimizers warm up over 5000 updates.
 - Self-healing: two exams below 50% of the champion reload the champion policy, keeping all experience.
 - Applied once by hand: restored champion (episode 4775, exam median 808 m), memory zero, replay kept.
+v11 2026-12-19 car switch: Jeep -> Big Finger (output runs\game\dqn-bigfinger)
+  - Jeep (Hill Climber) was fully maxed (engine 13/13, suspension 14/14, tires 16/16, 4wd 10/10), so the
+    supervisor had nothing left to buy. Episodes 5667-5941: chunk medians 373 -> 604 m, but max stuck at 847 m.
+  - Traces at the 750 m hill: failing runs arrive slowly, rock in the dip and flip; passing runs arrive at ~25 m/s.
+    It is a power/momentum limit of the car, not a missing skill the network can learn.
+  - Bought Big Finger (1.2M coins, red monster truck, so red-body vision still works) and upgraded it with
+    5.7M coins: engine 12/16, suspension 11/18, roll cage 10/10, fuel 10/25. The rest is bought as coins come in.
+  - Vision check on Big Finger: body found (~1000 px moving), pitch tracks bounces; start-line pitch about -5 deg.
+  - Seed runs\game\bigfinger-seed.pt = Jeep champion (ep 4775, exam 808 m) with track memory zeroed.
+    Fresh replay, champion, rollback and death-spot history (Jeep physics data would mislead the new car).
