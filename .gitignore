@@ -11,3 +11,4 @@ runs/**/*.npy
 runs/**/heartbeat
 runs/STOP
 runs/**/STOP
+runs/game/supervisor.lock
