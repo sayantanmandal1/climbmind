@@ -33,6 +33,25 @@ def log(message):
         file.write(line + "\n")
 
 
+LOCK = ROOT / "runs" / "game" / "supervisor.lock"
+
+
+def acquire_lock(path=LOCK):
+    """Returns an open handle holding an exclusive lock, or None if another supervisor holds it.
+
+    Windows drops the lock when the holder dies, so a crashed supervisor never blocks a relaunch.
+    """
+    import msvcrt
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+b")
+    try:
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
 def emulator_alive():
     try:
         from emulator import Emulator
@@ -155,6 +174,10 @@ def main():
     script = "dqn.py" if args.agent == "dqn" else "real.py"
     args.output = args.output or ROOT / "runs" / "game" / ("dqn" if args.agent == "dqn" else "train")
     stop = ROOT / "runs" / "game" / "STOP"
+    lock = acquire_lock()
+    if lock is None:
+        print("another supervisor is already running: exiting", flush=True)
+        return
     started, failures, chunks = time.time(), [], 0
     log(f"supervisor started (pid {os.getpid()}, agent {args.agent})")
     while True:

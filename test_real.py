@@ -417,6 +417,18 @@ class LagWatchdogTests(unittest.TestCase):
                 self.write(traces, f"ep{e:05d}.json", frozen)
             self.assertTrue(supervise.lagging(Path(work), 0))
 
+    def test_only_one_supervisor_can_hold_the_lock(self):
+        import supervise
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "supervisor.lock"
+            first = supervise.acquire_lock(path)
+            self.assertIsNotNone(first)
+            self.assertIsNone(supervise.acquire_lock(path))
+            first.close()
+            again = supervise.acquire_lock(path)
+            self.assertIsNotNone(again)
+            again.close()
+
 
 if __name__ == "__main__":
     unittest.main()
