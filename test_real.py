@@ -35,6 +35,7 @@ class FakeEnv:
 
     def reset(self):
         self.t0, self.end, self.steps, self.peak, self.frame = 0.0, "", 0, 0, None
+        self.position = 0.0
         self.f = {"speed": 0.0, "pitch": 0.0, "spin": 0.0, "grade0": 0.0, "grade5": 0.0,
                   "fuel": 1.0, "grounded": True, "distance": 0}
         return dict(self.f)
@@ -42,6 +43,7 @@ class FakeEnv:
     def step(self, action):
         self.steps += 1
         self.f["distance"] += max(action, 0)
+        self.position = float(self.f["distance"])
         self.peak = max(self.peak, self.f["distance"])
         if self.pitch_after and self.steps >= self.pitch_after:
             self.f["pitch"] = 2.5
@@ -135,6 +137,52 @@ class RealAgentTests(unittest.TestCase):
             self.assertEqual(list(agent.q(x)), list(source.q(x)))
             self.assertEqual(agent.episode, 850)
             self.assertEqual((agent.replay.size, agent.elite.size, agent.best), (0, 0, 0))
+
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_pre_track_memory_checkpoint_and_replay_keep_the_same_policy(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as work:
+            old = dqn.network()
+            path = Path(work) / "latest.pt"
+            dqn.torch.save({"net": old.state_dict(), "target": old.state_dict(), "episode": 9, "best": 800,
+                            "reward_version": real.REWARD_VERSION}, path)
+            legacy = np.zeros((3, dqn.BASE), np.float32)
+            np.savez(Path(work) / "replay.npz", s=legacy, s2=legacy, a=np.zeros(3, np.int64),
+                     g=np.zeros(3, np.float32), done=np.zeros(3, np.float32), k=np.ones(3, np.float32), pos=3)
+            agent = dqn.Agent(Path(work), memory=10)
+            self.assertTrue(agent.load())
+            self.assertEqual(agent.replay.size, 3)
+            self.assertTrue((agent.replay.s[:3, dqn.BASE] == dqn.UNKNOWN).all())
+            x = dqn.features(FakeEnv().reset(), 1, 755.0)
+            with dqn.torch.no_grad():
+                expected = old(dqn.torch.from_numpy(x[:dqn.BASE])[None])[0].numpy()
+            self.assertTrue(np.allclose(agent.q(x), expected))
+            # the memory only changes decisions at the place it was learned
+            with dqn.torch.no_grad():
+                agent.net.map.weight[75].fill_(1.0)
+            self.assertFalse(np.allclose(agent.q(x), expected))
+            far = dqn.features(FakeEnv().reset(), 1, 300.0)
+            self.assertTrue(np.allclose(agent.q(far), old(dqn.torch.from_numpy(far[:dqn.BASE])[None])[0]
+                                        .detach().numpy()))
+
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_death_spots_are_where_runs_keep_ending_and_get_extra_exploration(self):
+        runs = [(357, "crash")] * 20 + [(755, "crash")] * 5 + [(900, "out of fuel")] + [(400, "crash")] * 50
+        runs += [(1800, "time limit")] * 10
+        self.assertEqual(dqn.hotspots(runs), [350, 400, 750])
+        self.assertTrue(dqn.near_hotspot(710, [750]))
+        self.assertFalse(dqn.near_hotspot(690, [750]))
+
+        rng = Mock()
+        rng.random.return_value = .02          # above the normal pulse rate, below the hot-zone rate
+        rng.choices.return_value = [1]
+        agent = Mock()
+        agent.q.return_value.argmax.return_value = 1
+        run = dqn.play(FakeEnv(), agent, 1, "TRAIN", epsilon=.03, rng=rng, hot=[60])
+        self.assertEqual({step[2] for step in run["trace"]}, {0})       # far from the spot: greedy coast
+        run = dqn.play(FakeEnv(), agent, 1, "TRAIN", epsilon=.03, rng=rng, hot=[30])
+        self.assertIn(1, {step[2] for step in run["trace"]})            # inside the zone: explores
+        self.assertEqual(rng.choices.call_args.kwargs["weights"], (1, 1, 1))
 
 
 class HudDistanceTests(unittest.TestCase):

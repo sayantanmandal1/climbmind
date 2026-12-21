@@ -15,7 +15,7 @@ import json
 import math
 import random
 import time
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 from statistics import median
 
@@ -34,28 +34,87 @@ DEAD_RUNS = 3  # consecutive 0 m runs mean the game is frozen; exit so the super
 LOG_HEADER = ("episode", "distance_m", "end", "seconds", "steps", "epsilon", "transitions", "best_m",
               "wall_time", "start_m")
 
-DIM = 12
+BASE = 12                       # vision features; column BASE holds the track position in metres
+DIM = BASE + 1
+UNKNOWN = -1.0                  # position of transitions recorded before the track memory existed
+MAP_STEP, MAP_CELLS = 10, 2000  # track memory: one learned vector per 10 m, up to 20 km
 NSTEP, GAMMA = 8, .975
 BATCH, LR, TAU = 128, 5e-4, .005
 EXPLORE = (.2, .2, .6)          # brake, coast, gas: random actions lean towards driving forward
 EXPLORE_TICKS = 6
 ELITE_MEMORY, ELITE_BATCH, ELITE_START = 60000, 32, 1000   # self-imitation replay of the best runs
 ELITE_FLOOR = 134                  # must at least clear the 128-132 m climb
+# Learning from failure: where many recent runs die, explore hard just before that spot
+HOT_RECENT, HOT_BIN, HOT_DEATHS, HOT_RATE = 300, 10, 4, .15
+HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 50, 10, .3
 torch.set_num_threads(2)        # leave the CPU to the emulator
 
 
-def features(f, prev_action):
+def features(f, prev_action, position=UNKNOWN):
     p = f["pitch"]
     clip = lambda v, lo, hi: max(lo, min(hi, v))  # noqa: E731
     x = [clip(f["speed"], -10, 30) / 15, math.sin(p), math.cos(p), clip(f["spin"], -6, 6) / 3,
          clip(f["grade0"], -1, 1), clip(f["grade5"], -1, 1), f["fuel"], float(f["grounded"]),
-         clip(p, -2, 2) / 1.5, 0.0, 0.0, 0.0]
+         clip(p, -2, 2) / 1.5, 0.0, 0.0, 0.0, position]
     x[9 + ACTIONS.index(prev_action)] = 1.0
     return np.asarray(x, dtype=np.float32)
 
 
 def network():
-    return nn.Sequential(nn.Linear(DIM, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, 3))
+    return nn.Sequential(nn.Linear(BASE, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, 3))
+
+
+class QNet(nn.Module):
+    """Vision MLP plus a track memory, like a driver who remembers the course.
+
+    The memory adds a learned vector (interpolated between 10 m cells) to the first hidden
+    layer, so the policy can learn "ease off before the 755 m crest" without changing how it
+    drives anywhere else. It starts at zero, so a migrated policy behaves exactly as before,
+    and cells beyond the explored track stay zero, leaving new ground to the vision features.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.body = network()
+        self.map = nn.Embedding(MAP_CELLS + 1, 128)
+        nn.init.zeros_(self.map.weight)
+
+    def forward(self, x):
+        pos = x[:, BASE]
+        cell = (pos.clamp(min=0) / MAP_STEP).clamp(max=MAP_CELLS - 1e-3)
+        i = cell.floor().long()
+        w = (cell - i)[:, None]
+        memory = (1 - w) * self.map(i) + w * self.map(i + 1)
+        h = self.body[0](x[:, :BASE]) + memory * (pos >= 0).float()[:, None]
+        return self.body[1:](h)
+
+
+def upgrade_state(state):
+    """Maps a pre-track-memory checkpoint onto QNet (same policy, empty memory)."""
+    if "map.weight" in state:
+        return state, False
+    new = {f"body.{k}": v for k, v in state.items()}
+    new["map.weight"] = torch.zeros(MAP_CELLS + 1, 128)
+    return new, True
+
+
+def hotspots(runs):
+    """Death spots of recent full runs: 10 m bins where many runs end and few get past.
+
+    runs: (distance, end) pairs, oldest first. Returns the bin starts in metres.
+    """
+    recent = runs[-HOT_RECENT:]
+    deaths = Counter(d // HOT_BIN for d, end in recent if end != "time limit" and d > 0)
+    hot = []
+    for b, n in deaths.items():
+        reached = sum(d >= b * HOT_BIN for d, _ in recent)
+        if n >= HOT_DEATHS and n / reached >= HOT_RATE:
+            hot.append(b * HOT_BIN)
+    return sorted(hot)
+
+
+def near_hotspot(position, hot):
+    return any(h - HOT_BEFORE <= position <= h + HOT_AFTER for h in hot)
 
 
 class Replay:
@@ -95,14 +154,17 @@ class Replay:
         data = np.load(path)
         n = min(len(data["a"]), self.capacity)
         for name in ("s", "s2", "a", "g", "done", "k"):
-            getattr(self, name)[:n] = data[name][:n]
+            values = data[name][:n]
+            if name in ("s", "s2") and values.shape[1] == BASE:   # saved before the track memory
+                values = np.concatenate([values, np.full((n, 1), UNKNOWN, np.float32)], axis=1)
+            getattr(self, name)[:n] = values
         self.size, self.pos = n, int(data["pos"]) % self.capacity
 
 
 class Agent:
     def __init__(self, output, memory=300000):
         self.output = output
-        self.net, self.target = network(), network()
+        self.net, self.target = QNet(), QNet()
         self.target.load_state_dict(self.net.state_dict())
         self.opt = torch.optim.Adam(self.net.parameters(), lr=LR)
         self.replay = Replay(memory)
@@ -177,13 +239,14 @@ class Agent:
         data = torch.load(path, weights_only=True)
         if resume and data.get("reward_version") != real.REWARD_VERSION:
             raise ValueError(f"{path}: incompatible reward version; use --warm-start with a new --output folder")
-        self.net.load_state_dict(data["net"])
+        net, migrated = upgrade_state(data["net"])
+        self.net.load_state_dict(net)
         self.episode = data["episode"]
         if not resume:
-            self.target.load_state_dict(data["net"])
+            self.target.load_state_dict(net)
             return True
-        self.target.load_state_dict(data.get("target", data["net"]))
-        if "opt" in data:
+        self.target.load_state_dict(upgrade_state(data.get("target", data["net"]))[0])
+        if "opt" in data and not migrated:   # Adam state does not fit the new parameter list
             self.opt.load_state_dict(data["opt"])
         self.best, self.updates = data["best"], data.get("updates", 0)
         if path.name == "latest.pt" and (self.output / "replay.npz").exists():
@@ -201,16 +264,18 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
 
 
 def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
-         first=None, on_step=None):
-    """first: features of an already-started run (wall practice); on_step(env, f) runs each tick."""
+         first=None, on_step=None, hot=()):
+    """first: features of an already-started run (wall practice); on_step(env, f) runs each tick.
+    hot: death spots (metres); training explores at HOT_EPSILON just before them."""
     f = env.reset() if first is None else first
     prev = 0
-    x = features(f, prev)
+    x = features(f, prev, env.position)
     window, trace = deque(), []
     remaining = 0
     exploratory_action = 0
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
-    pulse_start = epsilon / (EXPLORE_TICKS * (1 - epsilon) + epsilon)
+    pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
+    pulse_start, hot_start = pulse_rate(epsilon), pulse_rate(max(epsilon, HOT_EPSILON))
 
     def emit(next_x, done):
         s, a, _ = window[0]
@@ -220,9 +285,12 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
 
     while not env.end:
         qv = agent.q(x)
-        if not remaining and rng is not None and rng.random() < pulse_start:
-            exploratory_action = rng.choices(ACTIONS, weights=EXPLORE)[0]
-            remaining = EXPLORE_TICKS
+        if not remaining and rng is not None:
+            hot_zone = near_hotspot(env.position, hot)
+            if rng.random() < (hot_start if hot_zone else pulse_start):
+                # near a death spot every pedal is a candidate fix; elsewhere lean towards gas
+                exploratory_action = rng.choices(ACTIONS, weights=(1, 1, 1) if hot_zone else EXPLORE)[0]
+                remaining = EXPLORE_TICKS
         if remaining:
             action = exploratory_action
             remaining -= 1
@@ -234,7 +302,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
         f, reward = env.step(action)
         if time_limit and time.time() - env.t0 > time_limit and not env.end:
             env.end = "time limit"
-        next_x = features(f, action)
+        next_x = features(f, action, env.position)
         if learn:
             window.append((x, ACTIONS.index(action), reward))
             if env.end:
@@ -322,10 +390,15 @@ def migrate_log(path):
 
 
 def full_run_distances(path):
+    return [d for d, _ in full_run_ends(path)]
+
+
+def full_run_ends(path):
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as file:
-        return [int(r["distance_m"]) for r in csv.DictReader(file) if int(r.get("start_m") or 0) == 0]
+        return [(int(r["distance_m"]), r.get("end", "")) for r in csv.DictReader(file)
+                if int(r.get("start_m") or 0) == 0]
 
 
 def train(args):
@@ -352,7 +425,9 @@ def train(args):
     env = RealHill(Session())
     rng = random.Random(int(time.time()))
     migrate_log(log_path)
-    full_runs = full_run_distances(log_path)
+    runs = full_run_ends(log_path)
+    full_runs = [d for d, _ in runs]
+    print(f"death spots (explored at {HOT_EPSILON:.0%} from {HOT_BEFORE} m before): {hotspots(runs)}", flush=True)
     drill = Practice(args.output) if args.practice else None
     new_log = not log_path.exists()
     dead = 0
@@ -390,12 +465,13 @@ def train(args):
             start = agent.replay.pos
             try:
                 result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
-                              first=first, on_step=hook)
+                              first=first, on_step=hook, hot=hotspots(runs))
             finally:
                 if recorder is not None:
                     recorder.close()
             if not start_m:
                 full_runs.append(result["distance"])
+                runs.append((result["distance"], result["end"]))
             result["start_m"] = start_m
             elite = agent.remember(result["distance"], start, agent.replay.pos)
             loss = agent.learn(args.updates)     # extra replay while the game reloads
