@@ -329,3 +329,23 @@
 2026-12-21 15:40:18 STOP file found: letting the trainer finish its current episode
 2026-12-21 15:40:48 keeper: supervisor was not running; relaunched it
 2026-12-21 15:40:50 supervisor started (pid 2132, agent dqn)
+2026-12-21 16:01:30 chunk of 25 episodes finished in 20.5 min
+2026-12-21 16:04:39 STOP file found: letting the trainer finish its current episode
+2026-12-21 16:07:14 keeper: supervisor was not running; relaunched it
+2026-12-21 16:07:16 supervisor started (pid 33980, agent dqn)
+2026-12-21 16:27:23 chunk of 25 episodes finished in 20.0 min
+2026-12-21 16:38:00 STOP file found: letting the trainer finish its current episode
+2026-12-21 16:38:44 keeper: supervisor was not running; relaunched it
+2026-12-21 16:38:46 supervisor started (pid 32568, agent dqn)
+2026-12-21 16:58:22 chunk of 25 episodes finished in 19.5 min
+2026-12-21 17:18:01 chunk of 25 episodes finished in 19.5 min
+2026-12-21 17:39:09 chunk of 25 episodes finished in 21.0 min
+2026-12-21 18:03:16 chunk of 25 episodes finished in 24.0 min
+2026-12-21 18:28:23 chunk of 25 episodes finished in 25.0 min
+2026-12-21 18:50:02 chunk of 25 episodes finished in 21.5 min
+2026-12-21 19:14:11 chunk of 25 episodes finished in 24.0 min
+2026-12-21 19:40:50 chunk of 25 episodes finished in 26.5 min
+2026-12-21 20:11:59 chunk of 25 episodes finished in 31.0 min
+2026-12-21 20:38:37 chunk of 25 episodes finished in 26.5 min
+2026-12-21 21:03:46 chunk of 25 episodes finished in 25.0 min
+2026-12-21 21:05:53 STOP file found: letting the trainer finish its current episode
