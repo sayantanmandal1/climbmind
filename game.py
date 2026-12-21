@@ -50,9 +50,12 @@ def countryside_card(frame):
 
 
 def countryside_run(frame):
-    """Countryside's start is green grass; other stages and daily events are sand/snow/rock/asphalt."""
-    ground = frame[200:280, 120:520].reshape(-1, 3).astype(np.int16)
-    return float(((ground[:, 1] - ground[:, 0] > 25) & (ground[:, 1] - ground[:, 2] > 25)).mean()) > 0.08
+    """Countryside's start is green grass; other stages and daily events are sand/snow/rock/asphalt.
+
+    Rows 200-310 cover both the Jeep's camera and Big Finger's zoomed-out camera (grass near y 280).
+    """
+    ground = frame[200:310, 120:520].reshape(-1, 3).astype(np.int16)
+    return float(((ground[:, 1] - ground[:, 0] > 25) & (ground[:, 1] - ground[:, 2] > 25)).mean()) > 0.05
 
 
 def tune_menu(frame):

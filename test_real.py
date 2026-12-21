@@ -320,6 +320,9 @@ class StageLockTests(unittest.TestCase):
         self.assertFalse(game.countryside_run(frame))
         frame[200:230] = (90, 170, 40)                              # grass strip
         self.assertTrue(game.countryside_run(frame))
+        frame[:] = (120, 105, 90)
+        frame[280:290] = (90, 170, 40)                              # Big Finger: zoomed-out camera, lower grass
+        self.assertTrue(game.countryside_run(frame))
 
     def test_wrong_stage_is_reselected_before_the_episode(self):
         import numpy as np
