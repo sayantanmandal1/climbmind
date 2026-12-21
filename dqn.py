@@ -40,6 +40,7 @@ UNKNOWN = -1.0                  # position of transitions recorded before the tr
 MAP_STEP, MAP_CELLS = 10, 2000  # track memory: one learned vector per 10 m, up to 20 km
 NSTEP, GAMMA = 8, .975
 BATCH, LR, TAU = 128, 5e-4, .005
+MAP_LR = 5e-5                   # the memory only moves on consistent evidence, not on a few noisy visits
 EXPLORE = (.2, .2, .6)          # brake, coast, gas: random actions lean towards driving forward
 EXPLORE_TICKS = 6
 ELITE_MEMORY, ELITE_BATCH, ELITE_START = 60000, 32, 1000   # self-imitation replay of the best runs
@@ -166,7 +167,8 @@ class Agent:
         self.output = output
         self.net, self.target = QNet(), QNet()
         self.target.load_state_dict(self.net.state_dict())
-        self.opt = torch.optim.Adam(self.net.parameters(), lr=LR)
+        self.opt = torch.optim.Adam(self.net.body.parameters(), lr=LR)
+        self.map_opt = torch.optim.Adam(self.net.map.parameters(), lr=MAP_LR)
         self.replay = Replay(memory)
         self.elite = Replay(ELITE_MEMORY)
         self.recent = deque(maxlen=100)
@@ -198,9 +200,11 @@ class Agent:
             pred = self.net(s).gather(1, a[:, None]).squeeze(1)
             loss = nn.functional.smooth_l1_loss(pred, y)
             self.opt.zero_grad()
+            self.map_opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(self.net.parameters(), 10)
             self.opt.step()
+            self.map_opt.step()
             with torch.no_grad():
                 for p, tp in zip(self.net.parameters(), self.target.parameters()):
                     tp.mul_(1 - TAU).add_(TAU * p)
@@ -223,7 +227,8 @@ class Agent:
     def save(self, name="latest"):
         temp = self.output / f"{name}.tmp"
         torch.save({"net": self.net.state_dict(), "target": self.target.state_dict(),
-                    "opt": self.opt.state_dict(), "episode": self.episode, "best": self.best,
+                    "opt": self.opt.state_dict(), "map_opt": self.map_opt.state_dict(),
+                    "episode": self.episode, "best": self.best,
                     "updates": self.updates, "reward_version": real.REWARD_VERSION}, temp)
         temp.replace(self.output / f"{name}.pt")
         if name == "latest":
@@ -239,15 +244,20 @@ class Agent:
         data = torch.load(path, weights_only=True)
         if resume and data.get("reward_version") != real.REWARD_VERSION:
             raise ValueError(f"{path}: incompatible reward version; use --warm-start with a new --output folder")
-        net, migrated = upgrade_state(data["net"])
+        net, _ = upgrade_state(data["net"])
         self.net.load_state_dict(net)
         self.episode = data["episode"]
         if not resume:
             self.target.load_state_dict(net)
             return True
         self.target.load_state_dict(upgrade_state(data.get("target", data["net"]))[0])
-        if "opt" in data and not migrated:   # Adam state does not fit the new parameter list
-            self.opt.load_state_dict(data["opt"])
+        if "opt" in data:   # body optimizer: the same parameter list before and after the track memory
+            try:
+                self.opt.load_state_dict(data["opt"])
+            except ValueError:   # saved while body and memory shared one optimizer
+                pass
+        if "map_opt" in data:
+            self.map_opt.load_state_dict(data["map_opt"])
         self.best, self.updates = data["best"], data.get("updates", 0)
         if path.name == "latest.pt" and (self.output / "replay.npz").exists():
             self.replay.load(self.output / "replay.npz")

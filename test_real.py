@@ -143,14 +143,18 @@ class RealAgentTests(unittest.TestCase):
         import numpy as np
         with tempfile.TemporaryDirectory() as work:
             old = dqn.network()
+            opt = dqn.torch.optim.Adam(old.parameters())
+            old(dqn.torch.zeros(1, dqn.BASE)).sum().backward()
+            opt.step()
             path = Path(work) / "latest.pt"
             dqn.torch.save({"net": old.state_dict(), "target": old.state_dict(), "episode": 9, "best": 800,
-                            "reward_version": real.REWARD_VERSION}, path)
+                            "opt": opt.state_dict(), "reward_version": real.REWARD_VERSION}, path)
             legacy = np.zeros((3, dqn.BASE), np.float32)
             np.savez(Path(work) / "replay.npz", s=legacy, s2=legacy, a=np.zeros(3, np.int64),
                      g=np.zeros(3, np.float32), done=np.zeros(3, np.float32), k=np.ones(3, np.float32), pos=3)
             agent = dqn.Agent(Path(work), memory=10)
             self.assertTrue(agent.load())
+            self.assertEqual(len(agent.opt.state), 6)    # the body keeps its Adam statistics
             self.assertEqual(agent.replay.size, 3)
             self.assertTrue((agent.replay.s[:3, dqn.BASE] == dqn.UNKNOWN).all())
             x = dqn.features(FakeEnv().reset(), 1, 755.0)
