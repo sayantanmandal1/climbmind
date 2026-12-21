@@ -14,8 +14,10 @@ from pathlib import Path
 import supervise
 
 ROOT = Path(__file__).resolve().parent
-SUPERVISOR_ARGS = ["supervise.py", "--agent", "dqn", "--output", str(Path("runs") / "game" / "dqn-countryside"),
-                   "--warm-start", str(Path("runs") / "game" / "dqn" / "champion.pt")]
+# Big Finger (from v11): the maxed Jeep stalled on the 750 m momentum hill. The seed is the Jeep
+# champion's driving policy with its Jeep-specific track memory zeroed.
+SUPERVISOR_ARGS = ["supervise.py", "--agent", "dqn", "--output", str(Path("runs") / "game" / "dqn-bigfinger"),
+                   "--warm-start", str(Path("runs") / "game" / "bigfinger-seed.pt")]
 
 
 def main():
