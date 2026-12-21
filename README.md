@@ -41,8 +41,18 @@ After the emulator is booted and the game is open, verify the connection with
 to save one calibration frame. This probe does not send game inputs.
 
 The Android DQN learns from the real game through emulator frames. Resume the Countryside
-run with `& '.\.venv\Scripts\python.exe' '.\supervise.py' --agent dqn --upgrade-every 4 --output '.\runs\game\dqn-countryside'`
-(one car upgrade every 4 chunks, about every 100 episodes, so the policy can adapt between purchases; add `--no-upgrades` to freeze the car). After each chunk the supervisor cold-boots the emulator if most episodes show frozen frames (a degraded emulator runs ~25% slower and wrecks the policy).
+run with `& '.\.venv\Scripts\python.exe' '.\supervise.py' --agent dqn --output '.\runs\game\dqn-countryside'`
+(one car upgrade attempt per chunk; `--upgrade-every N` spaces purchases out, `--no-upgrades` freezes the car). After each chunk the supervisor cold-boots the emulator if most episodes show frozen frames (a degraded emulator runs ~25% slower and wrecks the policy).
+Only one supervisor can run at a time (`runs\game\supervisor.lock`). To keep training going
+unattended, the scheduled task `ClimbMind keeper` runs `.venv\Scripts\pythonw.exe keep.py` every
+10 minutes and relaunches the supervisor if it is not running. Create it with
+`schtasks /Create /F /SC MINUTE /MO 10 /TN "ClimbMind keeper" /TR "\"<repo>\.venv\Scripts\pythonw.exe\" \"<repo>\keep.py\""`.
+The policy network has a track memory: a learned vector per 10 m of the course, added to the
+first hidden layer. It starts at zero, so the policy only changes where experience teaches it to,
+for example easing off before a crest it keeps flipping on. Training also finds death spots
+(10 m bins where at least 4 of the last 300 full runs died and at least 15% of runs that got
+there died) and explores 30% of the time, with all pedals equally likely, from 50 m before each one.
+Exams stay greedy.
 when no other trainer is using the emulator. To initialize a fresh output directory from the
 legacy champion, add `--warm-start '.\runs\game\dqn\champion.pt'`. This keeps the policy and
 its exploration schedule, but leaves old replay, scores, and optimizer state behind. Every run

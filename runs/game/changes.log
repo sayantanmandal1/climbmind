@@ -59,3 +59,14 @@ v9.3 2026-12-20 emulator lag watchdog
 - Supervisor now cold-boots when the chunk's median stale-frame share > 2% (flags exactly that
   window on historical traces, no false positives).
 - Frontiers now: 530 m crest, 650 m, 730-750 m crash clusters; 790 m runs out of fuel.
+
+v10 2026-12-21 track memory, death-spot exploration, keeper
+- Through ep 5598: median rose 357 -> ~537 m, runs past 610 m ~40-48% per 250, best still 847 m.
+  Last 150 runs: 32 crashed at 750-760 m (steep crest, flips at 10-15 m/s nose-up) and 13 ran out
+  of fuel near 800 m after missing the ~720 m can. At 3% exploration the same mistake repeated.
+- Cause: the network had no position input, so the 755 m crest looked like other climbs.
+  QNet adds a zero-initialised 10 m track memory (migrated policy identical, Q diff 0.0 on real
+  states; old replay padded with unknown position). Training explores 30% with uniform pedals
+  from 50 m before death spots (now 360, 750, 760, 790, 800 m).
+- Supervisor is single-instance (lock file); scheduled task "ClimbMind keeper" relaunches it
+  every 10 min if it ever stops. Upgrades every chunk (levels tires 15, engine 12, 4wd 8, susp 12).
