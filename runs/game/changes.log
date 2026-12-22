@@ -92,3 +92,9 @@ v12 2026-12-23 anti-flip shield (output runs\game\dqn-bigfinger)
   - At 840 m the dying runs keep gas while pitch climbs 0.4 -> 2+ rad and flip backwards.
   - 500 traces: at >= 1.2 rad, gas flips within 2.5 s in 24-37% of cases, brake in 5-8% and lowers the nose fastest.
   - dqn.shield(): gas -> brake when pitch >= 1.15 rad, in training and exams; replay stores the taken action.
+
+v12.1 (shield hysteresis, from episode ~5925)
+  - Episodes 5890-5900 with the 1.15 shield: median 881 m (was 842), but 840 m deaths remained.
+  - Traces: the shield braked at 1.14-1.29 rad, then the policy re-pressed gas at ~1.0 rad and flipped anyway.
+  - 600 traces: gas at 1.0-1.15 rad with the nose falling flips within 2.5 s in 15-19% of cases vs 4-5% braking.
+  - dqn.shield(): trigger at 1.0 rad (gas -> brake); once triggered, gas -> coast until pitch < 0.85 rad.
