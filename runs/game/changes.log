@@ -86,3 +86,9 @@ v11 2026-12-19 car switch: Jeep -> Big Finger (output runs\game\dqn-bigfinger)
   - Vision check on Big Finger: body found (~1000 px moving), pitch tracks bounces; start-line pitch about -5 deg.
   - Seed runs\game\bigfinger-seed.pt = Jeep champion (ep 4775, exam 808 m) with track memory zeroed.
     Fresh replay, champion, rollback and death-spot history (Jeep physics data would mislead the new car).
+v12 2026-12-23 anti-flip shield (output runs\game\dqn-bigfinger)
+  - Big Finger day 1 (episodes 4776-5871): best 847 -> 1089 m, exam champion 973 m, median ~845 m but flat for ~600 eps.
+  - Last 150 runs: 41 crashes at 840 m (steep wall), 19 at 800 m (airborne over-rotation off a crest at 20+ m/s).
+  - At 840 m the dying runs keep gas while pitch climbs 0.4 -> 2+ rad and flip backwards.
+  - 500 traces: at >= 1.2 rad, gas flips within 2.5 s in 24-37% of cases, brake in 5-8% and lowers the nose fastest.
+  - dqn.shield(): gas -> brake when pitch >= 1.15 rad, in training and exams; replay stores the taken action.
