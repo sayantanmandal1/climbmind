@@ -53,11 +53,20 @@ HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 30, 10, .12   # .3 over 50 m doubled the de
 # Anti-flip shield (v12): from 500 Big Finger traces, holding gas at >= 1.2 rad nose-up flipped within
 # 2.5 s in 24-37% of cases vs 5-8% when braking, which also lowered the nose fastest. Above this pitch
 # gas becomes brake; replay stores the action actually taken so the network learns the correction.
-SHIELD_PITCH = 1.15
+# v12.1: the 1.15 shield released as the nose dipped and the policy re-pressed gas; 600 traces show gas at
+# 1.0-1.15 rad with the nose falling flips 15-19% vs 4-5% braking. So trigger at 1.0 and, once triggered,
+# hold off the gas (coast) until the nose is back below SHIELD_RELEASE.
+SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
 
 
-def shield(action, f):
-    return -1 if action == 1 and f["pitch"] >= SHIELD_PITCH else action
+def shield(action, f, latched=False):
+    """Returns (action, latched)."""
+    p = f["pitch"]
+    if p >= SHIELD_PITCH:
+        return (-1 if action == 1 else action), True
+    if latched and p >= SHIELD_RELEASE:
+        return (0 if action == 1 else action), True
+    return action, False
 torch.set_num_threads(2)        # leave the CPU to the emulator
 
 
@@ -311,6 +320,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
     window, trace = deque(), []
     remaining = 0
     exploratory_action = 0
+    latched = False
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
     pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
     pulse_start, hot_start = pulse_rate(epsilon), pulse_rate(max(epsilon, HOT_EPSILON))
@@ -334,7 +344,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             remaining -= 1
         else:
             action = ACTIONS[int(qv.argmax())]
-        action = shield(action, f)
+        action, latched = shield(action, f, latched)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
                                               epsilon, time.time() - env.t0))
