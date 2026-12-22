@@ -189,6 +189,11 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(rng.choices.call_args.kwargs["weights"], (1, 1, 1))
 
     @unittest.skipIf(dqn is None, "torch not installed")
+    def test_shield_turns_gas_into_brake_only_when_tipping_backwards(self):
+        self.assertEqual(dqn.shield(1, {"pitch": 1.3}), -1)
+        self.assertEqual(dqn.shield(1, {"pitch": 0.9}), 1)       # normal steep climb keeps the gas
+        self.assertEqual(dqn.shield(0, {"pitch": 1.3}), 0)       # only gas is overridden
+
     def test_collapsed_policy_rolls_back_to_the_champion_once(self):
         with tempfile.TemporaryDirectory() as work:
             work = Path(work)

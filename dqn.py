@@ -50,6 +50,14 @@ ELITE_FLOOR = 134                  # must at least clear the 128-132 m climb
 # Learning from failure: where many recent runs die, explore hard just before that spot
 HOT_RECENT, HOT_BIN, HOT_DEATHS, HOT_RATE = 300, 10, 4, .15
 HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 30, 10, .12   # .3 over 50 m doubled the deaths at the spot itself
+# Anti-flip shield (v12): from 500 Big Finger traces, holding gas at >= 1.2 rad nose-up flipped within
+# 2.5 s in 24-37% of cases vs 5-8% when braking, which also lowered the nose fastest. Above this pitch
+# gas becomes brake; replay stores the action actually taken so the network learns the correction.
+SHIELD_PITCH = 1.15
+
+
+def shield(action, f):
+    return -1 if action == 1 and f["pitch"] >= SHIELD_PITCH else action
 torch.set_num_threads(2)        # leave the CPU to the emulator
 
 
@@ -326,6 +334,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             remaining -= 1
         else:
             action = ACTIONS[int(qv.argmax())]
+        action = shield(action, f)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
                                               epsilon, time.time() - env.t0))
