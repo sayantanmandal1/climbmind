@@ -23,6 +23,7 @@ import numpy as np
 import torch
 from torch import nn
 
+import notes
 import practice
 import real
 from game import Session
@@ -57,6 +58,9 @@ HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 30, 10, .12   # .3 over 50 m doubled the de
 # 1.0-1.15 rad with the nose falling flips 15-19% vs 4-5% braking. So trigger at 1.0 and, once triggered,
 # hold off the gas (coast) until the nose is back below SHIELD_RELEASE.
 SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
+# Course notes (v13): share of training runs that obey the learned speed caps; the rest keep testing
+# fast approaches so a cap that stops paying off is dropped when the notes are rebuilt.
+GOVERN_SHARE = .8
 
 
 def shield(action, f, latched=False):
@@ -194,6 +198,7 @@ class Agent:
         self.rng = np.random.default_rng(int(time.time()))
         self.episode, self.best, self.updates = 0, 0, 0
         self.warm = WARMUP
+        self.caps = {}          # course notes: learned approach-speed caps, rebuilt at every trainer start
 
     def fresh_optimizers(self):
         self.opt = torch.optim.Adam(self.net.body.parameters(), lr=LR)
@@ -311,9 +316,10 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
 
 
 def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
-         first=None, on_step=None, hot=()):
+         first=None, on_step=None, hot=(), governed=True):
     """first: features of an already-started run (wall practice); on_step(env, f) runs each tick.
-    hot: death spots (metres); training explores at HOT_EPSILON just before them."""
+    hot: death spots (metres); training explores at HOT_EPSILON just before them.
+    governed: apply the course-notes speed caps (agent.caps)."""
     f = env.reset() if first is None else first
     prev = 0
     x = features(f, prev, env.position)
@@ -344,6 +350,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             remaining -= 1
         else:
             action = ACTIONS[int(qv.argmax())]
+        if governed:
+            action = notes.govern(action, f, env.position, agent.caps)
         action, latched = shield(action, f, latched)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
@@ -370,7 +378,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
         if real.HEARTBEAT is not None and env.steps % 50 == 0:
             real.HEARTBEAT.touch()
     env.session.emu.release()
-    return {"episode": episode, "distance": env.peak, "end": env.end,
+    return {"episode": episode, "distance": env.peak, "end": env.end, "governed": bool(governed and agent.caps),
             "seconds": round(time.time() - env.t0, 1), "steps": env.steps, "trace": trace}
 
 
@@ -492,6 +500,10 @@ def train(args):
     runs = full_run_ends(log_path)
     full_runs = [d for d, _ in runs]
     print(f"death spots (explored at {HOT_EPSILON:.0%} from {HOT_BEFORE} m before): {hotspots(runs)}", flush=True)
+    agent.caps = notes.speed_caps(notes.load_runs(args.output), hotspots(runs))
+    print("course notes (spot: approach window, max m/s): "
+          + (", ".join(f"{w} m: {s}-{e} m <= {c}" for w, (s, e, c) in sorted(agent.caps.items())) or "none"),
+          flush=True)
     drill = Practice(args.output) if args.practice else None
     new_log = not log_path.exists()
     dead = 0
@@ -529,7 +541,8 @@ def train(args):
             start = agent.replay.pos
             try:
                 result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
-                              first=first, on_step=hook, hot=hotspots(runs))
+                              first=first, on_step=hook, hot=hotspots(runs),
+                              governed=rng.random() < GOVERN_SHARE)
             finally:
                 if recorder is not None:
                     recorder.close()

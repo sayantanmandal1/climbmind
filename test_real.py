@@ -1,3 +1,4 @@
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,7 +61,7 @@ class RealAgentTests(unittest.TestCase):
         rng = Mock()
         rng.random.side_effect = [0.0] + [1.0] * 30
         rng.choices.return_value = [1]
-        agent = Mock()
+        agent = Mock(caps={})
         agent.q.return_value.argmax.return_value = 1  # coast
         training = dqn.play(FakeEnv(), agent, 1, "TRAIN", epsilon=.2, rng=rng)
         actions = [step[2] for step in training["trace"]]
@@ -180,7 +181,7 @@ class RealAgentTests(unittest.TestCase):
         rng = Mock()
         rng.random.return_value = .02          # above the normal pulse rate, below the hot-zone rate
         rng.choices.return_value = [1]
-        agent = Mock()
+        agent = Mock(caps={})
         agent.q.return_value.argmax.return_value = 1
         run = dqn.play(FakeEnv(), agent, 1, "TRAIN", epsilon=.03, rng=rng, hot=[60])
         self.assertEqual({step[2] for step in run["trace"]}, {0})       # far from the spot: greedy coast
@@ -199,6 +200,30 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(dqn.shield(1, {"pitch": 0.95}, latched=True), (0, True))
         self.assertEqual(dqn.shield(-1, {"pitch": 0.95}, latched=True), (-1, True))
         self.assertEqual(dqn.shield(1, {"pitch": 0.8}, latched=True), (1, False))
+
+    def test_course_notes_cap_only_where_slow_approaches_survive_more(self):
+        import notes
+        rng = random.Random(1)
+        runs = []
+        for _ in range(400):
+            v = rng.uniform(0, 20)
+            prof = [v] * 200                          # 5 m bins: 0-1000 m
+            past_800 = rng.random() < (.95 if v <= 8 else .6)
+            distance = 900 if past_800 else 805
+            runs.append([distance, "crash", prof])
+        caps = notes.speed_caps(runs, [500, 800])
+        self.assertNotIn(500, caps)
+        start, end, cap = caps[800]
+        self.assertTrue(760 <= start < end <= 800 and 6 <= cap <= 10)
+        self.assertEqual(notes.speed_caps(runs[:30], [800]), {})   # too little evidence
+
+    def test_governor_lifts_the_gas_over_the_cap_and_brakes_well_over_it(self):
+        import notes
+        caps = {800: (780, 790, 8)}
+        self.assertEqual(notes.govern(1, {"speed": 10}, 785, caps), 0)
+        self.assertEqual(notes.govern(1, {"speed": 14}, 785, caps), -1)
+        self.assertEqual(notes.govern(1, {"speed": 6}, 785, caps), 1)
+        self.assertEqual(notes.govern(1, {"speed": 14}, 700, caps), 1)     # outside the window
 
     def test_collapsed_policy_rolls_back_to_the_champion_once(self):
         with tempfile.TemporaryDirectory() as work:
