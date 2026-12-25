@@ -306,6 +306,13 @@ class OdometryTests(unittest.TestCase):
         self.assertEqual(vision.road_scroll(base, vision.road_signal(frame(107, 5))), 7)
         self.assertEqual(vision.road_scroll(base, vision.road_signal(frame(91, -4))), -9)
 
+    def test_speed_falls_back_to_the_hud_when_the_road_scroll_misses(self):
+        history = [(10.0 + i / 10, 500 + i) for i in range(10)]          # 10 m/s on the HUD
+        self.assertAlmostEqual(real.fused_speed(0.0, history, 10.9, 509), 10.0, places=5)
+        self.assertEqual(real.fused_speed(12.5, history, 10.9, 509), 12.5)  # a working scroll is kept
+        parked = [(10.0 + i / 10, 500) for i in range(10)]
+        self.assertEqual(real.fused_speed(-3.0, parked, 10.9, 500), -3.0)   # rolling back below the peak
+
     def test_rollback_below_peak_costs_progress_and_regaining_it_pays_back(self):
         env = real.RealHill(None)
         env.peak, env.position, env.last_odometer = 0, 0.0, 0.0

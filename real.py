@@ -40,6 +40,7 @@ STUCK_SECONDS = 25              # v8: 10 s cut off cars that were re-attempting 
 MAX_HUD_SPEED = 40.0             # m/s, generous upper bound for the Countryside Jeep
 HUD_DISTANCE_MARGIN = 3          # metres of tolerance for HUD and frame timing
 HUD_BLIND_SECONDS = 1.0         # longer gaps need forward motion corroboration
+HUD_SPEED_WINDOW = .6           # seconds of HUD history behind the HUD-based speed estimate
 FAIL_PENALTY = -7.0
 ALPHA, GAMMA = .2, .975
 NSTEP = 8                       # credit each outcome to the last 0.8 s of decisions
@@ -79,6 +80,15 @@ def greedy(q, state):
 
 def first_valid(values, fallback):
     return next((v for v in values if not math.isnan(v)), fallback)
+
+
+def fused_speed(scroll_speed, history, t, distance):
+    """The road-scroll match fails on ~40% of moving ticks (reads 0 at 10-20 m/s). While the HUD is
+    advancing it is a reliable forward speed, so it wins; the scroll still covers rolling back."""
+    hud_t, hud_m = next(((ht, hm) for ht, hm in history if t - ht <= HUD_SPEED_WINDOW), (t, distance))
+    if t - hud_t >= .3 and distance > hud_m:
+        return max(scroll_speed, (distance - hud_m) / (t - hud_t))
+    return scroll_speed
 
 
 class Tracker:
@@ -153,6 +163,7 @@ class Tracker:
         old_t, old_m = self.motion[0]
         if t - old_t >= .2:
             f["speed"] = (self.odometer - old_m) / (t - old_t)
+        f["speed"] = fused_speed(f["speed"], self.history, t, self.distance)
         f["distance"], f["odometer"] = self.distance, self.odometer
         return f
 
