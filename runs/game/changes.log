@@ -110,3 +110,15 @@ v13 2026-12-25 course notes: learned approach-speed caps (from episode ~7260)
   latest 800 runs at each trainer start (compact speed profiles cached in notes_cache.json), so caps follow
   the agent with no manual tuning. Enforced in all exams and 80% of training runs; the other 20% keep
   testing fast approaches so a cap that stops paying off is dropped.
+
+v14 2026-12-26 speedometer fix + rule pilot (from episode ~7950)
+- v13 course notes made things worse over ~700 runs: median 845 -> 800 m, >900 m share 15% -> 4%. The
+  slow approach that saves the 800 m crest stalls the truck on the 840 m wall ("stuck" at 844 m). Off.
+- Root cause behind the whole plateau: the speed input read 0 on 40% of moving ticks (300 runs, 136k
+  ticks; median error 9.4 m/s). The road-scroll matcher misses at every speed. The network (and the
+  course-notes statistics) were working from a broken speedometer, so "too fast into the 840 m wall"
+  could not be learned. Now the HUD rate is used whenever the HUD is advancing; verified live: 0 zero
+  readings on 498 moving ticks.
+- pilot.py: a 5-number hand rule (gas; ease at 0.8 rad, brake at 1.0 rad predicted pitch; in the air
+  steer the nose to the landing slope) scores median 843 m with no training - the same as 8000 DQN runs.
+  Everything dies at the 795/840 m walls; the bottleneck is perception, not strategy.
