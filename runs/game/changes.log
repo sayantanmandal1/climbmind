@@ -98,3 +98,15 @@ v12.1 (shield hysteresis, from episode ~5925)
   - Traces: the shield braked at 1.14-1.29 rad, then the policy re-pressed gas at ~1.0 rad and flipped anyway.
   - 600 traces: gas at 1.0-1.15 rad with the nose falling flips within 2.5 s in 15-19% of cases vs 4-5% braking.
   - dqn.shield(): trigger at 1.0 rad (gas -> brake); once triggered, gas -> coast until pitch < 0.85 rad.
+
+v13 2026-12-25 course notes: learned approach-speed caps (from episode ~7260)
+- Two days on Big Finger (eps 4776-7242, ~2470 runs): best 1089 m on day 1, then nothing new; median
+  ~845 m flat since ep 5400. Last 300 runs: 81 died at 840 m, 54+18 at 790-800 m. Shield v12/v12.1 did not
+  move the median.
+- 800 traces: over 790-800 m, runs at <= 6 m/s passed the 800 m crest 98% (n=150) vs 76% faster (z 6.0)
+  and passed 840 m 55% vs 37% (z 3.9); over 890-900 m, <= 14 m/s passed 900 m 92% vs 59% (z 4.5).
+- notes.py: for every death spot it scans approach windows (10-50 m before) and speed thresholds with a
+  two-proportion z-test; a cap is adopted only at z >= 3.5 and >= 15 points more survival. Rebuilt from the
+  latest 800 runs at each trainer start (compact speed profiles cached in notes_cache.json), so caps follow
+  the agent with no manual tuning. Enforced in all exams and 80% of training runs; the other 20% keep
+  testing fast approaches so a cap that stops paying off is dropped.
