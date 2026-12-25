@@ -60,7 +60,9 @@ HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 30, 10, .12   # .3 over 50 m doubled the de
 SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
 # Course notes (v13): share of training runs that obey the learned speed caps; the rest keep testing
 # fast approaches so a cap that stops paying off is dropped when the notes are rebuilt.
-GOVERN_SHARE = .8
+# v13.1: off. 700 runs with caps: median 845 -> 800 m and >900 m share 15% -> 4%; a slow approach saves
+# the 800 m crest but then stalls on the 840 m wall ("stuck" at 844 m). Speed is not separable per spot.
+GOVERN_SHARE = 0.0
 
 
 def shield(action, f, latched=False):
@@ -312,11 +314,11 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
     return [f"{kind} #{episode:<4} {NAMES[action]:<5} t={elapsed:5.1f}s  dist {f['distance']:>5} m  "
             f"best {best:>5} m  explore {epsilon:4.0%}  [DQN]",
             f"speed {f['speed']:5.1f} m/s  pitch {math.degrees(f['pitch']):5.0f}deg  fuel {f['fuel']:4.0%}  "
-            f"Q[brake {qv[0]:5.2f} coast {qv[1]:5.2f} gas {qv[2]:5.2f}]"]
+            (f"Q[brake {qv[0]:5.2f} coast {qv[1]:5.2f} gas {qv[2]:5.2f}]" if qv is not None else "rule pilot")]
 
 
 def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
-         first=None, on_step=None, hot=(), governed=True):
+         first=None, on_step=None, hot=(), governed=False):
     """first: features of an already-started run (wall practice); on_step(env, f) runs each tick.
     hot: death spots (metres); training explores at HOT_EPSILON just before them.
     governed: apply the course-notes speed caps (agent.caps)."""
