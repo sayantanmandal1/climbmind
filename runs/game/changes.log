@@ -124,3 +124,18 @@ v14 2026-12-26 speedometer fix + rule pilot (from episode ~7950)
   Everything dies at the 795/840 m walls; the bottleneck is perception, not strategy.
 
 v15 - fixed overlay crash (7h outage); extracted expert profile (Big Finger, Countryside, 8239 m) from video xJFGNwxyXZg with demo.py; upgrades confirmed maxed; finding: expert keeps full gas up the ~65 deg wall at 819-841 m with the truck near vertical, then brake taps in the air 845-848. Pilot tests: ghost speed cap median 756; flip 1.35/ease 1.25 median 844 (passes stall, flips at crest); flip 1.75/ease 1.65 median 676 (global looseness breaks earlier hills). Conclusion: threshold must be spot-specific, not global.
+
+v16 2026-12-26 expert replay, speed-spike fix, spot-specific shield rejected (from episode ~8330)
+- Replay pilot (expert pedal per metre, flip 1.35): 842/746/842/841/844/801 - pressing the expert's
+  pedals does not reproduce the expert's run; the truck rears and backflips on the 840 m face.
+- Speed: the scroll matcher also spikes HIGH (19-26 m/s read vs ~10 real on the face); HUD rate now
+  overrides a spike (0aae456).
+- Emulator snapshots (save at the wall, reload to practise it) hang the guest under both -gpu host and
+  swiftshader_indirect: wall practice is not possible on this machine.
+- Expert pitch from video (car_pose on 16190 frames): unusable - wrapped angles up to 7.6 rad and jumps
+  of 1+ rad between frames; a shield built on it would loosen the brake on 3620 of 8240 m.
+- Own data, per 10 m and pitch 1.0-1.25 rad: gas and brake pass equally (840 m: gas 47% of 1317,
+  brake 45% of 1414). The earlier pooled "gas beats brake" was a mix of locations. Shield kept at 1.0.
+- 1861 attempts at the 840 m face pass ~40% whatever the approach (gas share, entry speed, time spent).
+  Survival chain from 836 m: 840 face ~45%, 880-890 ~65%, 950-970 ~55%, 1020 ~23% -> ~4% reach 1100.
+  The limit is fine control on the faces (~9.5 decisions/s through screen capture + adb), not strategy.
