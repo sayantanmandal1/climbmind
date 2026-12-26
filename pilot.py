@@ -13,14 +13,35 @@ from pathlib import Path
 from statistics import median
 
 DEFAULTS = {"look": .3, "flip": 1.0, "ease": .8, "air_band": .25, "air_bias": 0.0}
+PROFILE = Path(__file__).parent / "runs" / "game" / "expert_profile.json"
 
 
-def decide(f, p=DEFAULTS):
+def load_ghost(path=PROFILE):
+    """Expert speed per metre (None where unknown), from demo.py."""
+    if not path.exists():
+        return None
+    return [m["speed"] for m in json.loads(path.read_text())["metres"]]
+
+
+def ghost_speed(ghost, distance, ahead=3):
+    """Expert speed just ahead of `distance`; None past the end of the demonstration."""
+    if not ghost:
+        return None
+    i = int(distance) + ahead
+    return ghost[i] if 0 <= i < len(ghost) else None
+
+
+def decide(f, p=DEFAULTS, ghost=None):
     ahead = f["pitch"] + p["look"] * f["spin"]
     if f["grounded"]:
         if ahead >= p["flip"]:
             return -1
-        return 0 if ahead >= p["ease"] else 1
+        if ahead >= p["ease"]:
+            return 0
+        target = ghost_speed(ghost, f["distance"])
+        if target is not None and f["speed"] > target + p.get("slack", 3.0):
+            return 0    # faster than the expert was here: let it roll instead of arriving hot
+        return 1
     target = math.atan(f["grade5"]) + p["air_bias"]
     if ahead > target + p["air_band"]:
         return -1
@@ -29,12 +50,12 @@ def decide(f, p=DEFAULTS):
     return 0
 
 
-def drive(env, params, time_limit=None, recorder=None, label="PILOT"):
+def drive(env, params, time_limit=None, recorder=None, label="PILOT", ghost=None):
     from dqn import overlay
     f = env.reset()
     trace = []
     while not env.end:
-        action = decide(f, params)
+        action = decide(f, params, ghost)
         if recorder is not None:
             recorder.write(env.frame, overlay(label, 0, action, f, None, env.peak, 0.0, time.time() - env.t0))
         f, _ = env.step(action)
@@ -54,10 +75,13 @@ def main():
     parser.add_argument("--params", type=json.loads, default={}, help='e.g. {"flip": 1.1}')
     parser.add_argument("--time-limit", type=float, default=1800)
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--ghost", action="store_true", help="cap ground speed near the expert profile")
     args = parser.parse_args()
     from game import Session
     from real import RealHill, Recorder
     params = {**DEFAULTS, **args.params}
+    ghost = load_ghost() if args.ghost else None
+    label = "GHOST" if ghost else "PILOT"
     args.output.mkdir(parents=True, exist_ok=True)
     env = RealHill(Session())
     distances = []
@@ -65,15 +89,16 @@ def main():
         stamp = time.strftime("%Y%m%d-%H%M%S")
         recorder = Recorder(args.output / f"pilot-{stamp}.mp4") if args.record else None
         try:
-            result = drive(env, params, args.time_limit, recorder)
+            result = drive(env, params, args.time_limit, recorder, label, ghost)
         finally:
             if recorder is not None:
                 recorder.close()
         (args.output / f"run-{stamp}.json").write_text(json.dumps(result))
         distances.append(result["distance"])
-        print(f"pilot {i + 1}: {result['distance']} m ({result['end']}, {result['seconds']}s) {params}", flush=True)
+        print(f"{label.lower()} {i + 1}: {result['distance']} m ({result['end']}, {result['seconds']}s) {params}",
+              flush=True)
         time.sleep(4)   # let the crash screen appear; an instant restart keeps driving the old run
-    print(f"pilot: median {median(distances)} m, max {max(distances)} m", flush=True)
+    print(f"{label.lower()}: median {median(distances)} m, max {max(distances)} m", flush=True)
 
 
 if __name__ == "__main__":

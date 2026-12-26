@@ -479,6 +479,15 @@ class WallPracticeTests(unittest.TestCase):
 
 
 class ExpertDemoTests(unittest.TestCase):
+    def test_ghost_pilot_rolls_instead_of_arriving_faster_than_the_expert(self):
+        import pilot
+        ghost = [10.0] * 900
+        f = {"pitch": 0.1, "spin": 0.0, "grounded": True, "distance": 830, "speed": 20.0, "grade5": 0.0}
+        self.assertEqual(pilot.decide(f, pilot.DEFAULTS, ghost), 0)
+        self.assertEqual(pilot.decide({**f, "speed": 11.0}, pilot.DEFAULTS, ghost), 1)
+        self.assertEqual(pilot.decide(f, pilot.DEFAULTS, None), 1)              # no profile: plain recipe
+        self.assertEqual(pilot.decide({**f, "distance": 5000}, pilot.DEFAULTS, ghost), 1)  # past the demo
+
     def test_clean_drops_hud_misreads_that_jump_or_count_down(self):
         import demo
         kept = demo.clean([0, .1, .2, .3, .4], [10, 910, 11, 9, 12])
