@@ -31,8 +31,33 @@ def ghost_speed(ghost, distance, ahead=3):
     return ghost[i] if 0 <= i < len(ghost) else None
 
 
-def decide(f, p=DEFAULTS, ghost=None):
+def load_pedals(path=PROFILE):
+    """Expert (gas share, brake share) per metre, from demo.py."""
+    if not path.exists():
+        return None
+    return [(m["gas"], m["brake"]) for m in json.loads(path.read_text())["metres"]]
+
+
+def expert_pedal(pedals, distance, ahead=2):
+    """The pedal the expert held just ahead of `distance`: 1 gas, -1 brake, 0 neither; None if unknown."""
+    i = int(distance) + ahead
+    if not pedals or not 0 <= i < len(pedals):
+        return None
+    gas, brake = pedals[i]
+    if brake >= .5 and brake >= gas:
+        return -1
+    return 1 if gas >= .5 else 0
+
+
+def decide(f, p=DEFAULTS, ghost=None, pedals=None):
     ahead = f["pitch"] + p["look"] * f["spin"]
+    if f["grounded"] and pedals:
+        if ahead >= p["flip"]:
+            return -1
+        pedal = expert_pedal(pedals, f["distance"], p.get("lead", 2))
+        if pedal is None:
+            pedal = 1
+        return 0 if pedal == 1 and ahead >= p["ease"] else pedal
     if f["grounded"]:
         if ahead >= p["flip"]:
             return -1
@@ -50,12 +75,12 @@ def decide(f, p=DEFAULTS, ghost=None):
     return 0
 
 
-def drive(env, params, time_limit=None, recorder=None, label="PILOT", ghost=None):
+def drive(env, params, time_limit=None, recorder=None, label="PILOT", ghost=None, pedals=None):
     from dqn import overlay
     f = env.reset()
     trace = []
     while not env.end:
-        action = decide(f, params, ghost)
+        action = decide(f, params, ghost, pedals)
         if recorder is not None:
             recorder.write(env.frame, overlay(label, 0, action, f, None, env.peak, 0.0, time.time() - env.t0))
         f, _ = env.step(action)
@@ -76,12 +101,15 @@ def main():
     parser.add_argument("--time-limit", type=float, default=1800)
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--ghost", action="store_true", help="cap ground speed near the expert profile")
+    parser.add_argument("--replay", action="store_true", help="on the ground, press the expert's pedal per metre")
     args = parser.parse_args()
     from game import Session
     from real import RealHill, Recorder
-    params = {**DEFAULTS, **args.params}
+    base = {**DEFAULTS, "flip": 1.35, "ease": 1.25} if args.replay else DEFAULTS
+    params = {**base, **args.params}
     ghost = load_ghost() if args.ghost else None
-    label = "GHOST" if ghost else "PILOT"
+    pedals = load_pedals() if args.replay else None
+    label = "REPLAY" if pedals else "GHOST" if ghost else "PILOT"
     args.output.mkdir(parents=True, exist_ok=True)
     env = RealHill(Session())
     distances = []
@@ -89,7 +117,7 @@ def main():
         stamp = time.strftime("%Y%m%d-%H%M%S")
         recorder = Recorder(args.output / f"pilot-{stamp}.mp4") if args.record else None
         try:
-            result = drive(env, params, args.time_limit, recorder, label, ghost)
+            result = drive(env, params, args.time_limit, recorder, label, ghost, pedals)
         finally:
             if recorder is not None:
                 recorder.close()

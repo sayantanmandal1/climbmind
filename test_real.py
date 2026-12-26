@@ -488,6 +488,17 @@ class ExpertDemoTests(unittest.TestCase):
         self.assertEqual(pilot.decide(f, pilot.DEFAULTS, None), 1)              # no profile: plain recipe
         self.assertEqual(pilot.decide({**f, "distance": 5000}, pilot.DEFAULTS, ghost), 1)  # past the demo
 
+    def test_replay_pilot_presses_the_experts_pedal_but_still_refuses_a_backflip(self):
+        import pilot
+        pedals = [(1.0, 0.0)] * 900
+        pedals[842] = (0.3, 0.1)      # expert lets off at the crest
+        pedals[852] = (0.4, 0.6)      # and brakes on the way down
+        p = {**pilot.DEFAULTS, "flip": 1.35, "ease": 1.25}
+        f = {"pitch": 1.1, "spin": 0.0, "grounded": True, "distance": 830, "speed": 12.0, "grade5": 0.0}
+        self.assertEqual(pilot.decide(f, p, None, pedals), 1)                       # steep but expert held gas
+        self.assertEqual(pilot.decide({**f, "distance": 840}, p, None, pedals), 0)
+        self.assertEqual(pilot.decide({**f, "distance": 850, "pitch": 0}, p, None, pedals), -1)
+        self.assertEqual(pilot.decide({**f, "pitch": 1.4}, p, None, pedals), -1)  # past the flip limit
     def test_clean_drops_hud_misreads_that_jump_or_count_down(self):
         import demo
         kept = demo.clean([0, .1, .2, .3, .4], [10, 910, 11, 9, 12])
