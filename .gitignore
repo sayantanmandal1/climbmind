@@ -15,3 +15,6 @@ runs/game/supervisor.lock
 runs/demos/*.webm
 runs/demos/*.mp4
 runs/demos/*.png
+runs/demos/*.csv
+runs/demos/*.log
+runs/demos/*.err
