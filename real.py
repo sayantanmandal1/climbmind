@@ -283,7 +283,8 @@ class RealHill:
             frame = self.session.frame()
             if in_run(frame) and countryside_run(frame):
                 reading = self.tracker.reader.read(frame)
-                if reading is not None and abs(reading - distance) <= HUD_DISTANCE_MARGIN + 2:
+                # the game keeps driving for ~1 s after the save command, so it is saved a little further on
+                if reading is not None and distance - HUD_DISTANCE_MARGIN - 2 <= reading <= distance + 25:
                     break
             time.sleep(.2)
         else:
