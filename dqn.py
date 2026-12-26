@@ -314,7 +314,7 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
     return [f"{kind} #{episode:<4} {NAMES[action]:<5} t={elapsed:5.1f}s  dist {f['distance']:>5} m  "
             f"best {best:>5} m  explore {epsilon:4.0%}  [DQN]",
             f"speed {f['speed']:5.1f} m/s  pitch {math.degrees(f['pitch']):5.0f}deg  fuel {f['fuel']:4.0%}  "
-            (f"Q[brake {qv[0]:5.2f} coast {qv[1]:5.2f} gas {qv[2]:5.2f}]" if qv is not None else "rule pilot")]
+                        + (f"Q[brake {qv[0]:5.2f} coast {qv[1]:5.2f} gas {qv[2]:5.2f}]" if qv is not None else "rule pilot")]
 
 
 def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
