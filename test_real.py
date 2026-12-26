@@ -478,6 +478,31 @@ class WallPracticeTests(unittest.TestCase):
             self.assertEqual(play.call_count, dqn.DEAD_RUNS)
 
 
+class ExpertDemoTests(unittest.TestCase):
+    def test_clean_drops_hud_misreads_that_jump_or_count_down(self):
+        import demo
+        kept = demo.clean([0, .1, .2, .3, .4], [10, 910, 11, 9, 12])
+        self.assertEqual(kept, [(0, 10), (.2, 11), (.4, 12)])
+
+    def test_profile_times_the_expert_through_each_metre(self):
+        import demo
+        rows = [{"t": i / 10, "distance": i, "gas": int(i < 20), "brake": int(i >= 20)} for i in range(40)]
+        out = demo.profile(rows, window=2)
+        self.assertAlmostEqual(out[10]["speed"], 10.0)
+        self.assertEqual((out[5]["gas"], out[5]["brake"]), (1.0, 0.0))
+        self.assertEqual((out[35]["gas"], out[35]["brake"]), (0.0, 1.0))
+
+    def test_pressed_pedal_plate_sits_lower(self):
+        import demo
+        import numpy as np
+        frame = np.zeros((demo.H, demo.W, 3), np.uint8)
+        x0, x1 = demo.PEDALS["gas"]
+        frame[360 + 23:360 + 120, x0:x1] = 180
+        self.assertFalse(demo.pedal_down(frame, "gas"))
+        frame[360 + 23:360 + 32, x0:x1] = 0
+        self.assertTrue(demo.pedal_down(frame, "gas"))
+
+
 class LagWatchdogTests(unittest.TestCase):
     def write(self, folder, name, trace):
         import json
