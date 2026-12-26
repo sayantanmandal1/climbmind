@@ -12,3 +12,6 @@ runs/**/heartbeat
 runs/STOP
 runs/**/STOP
 runs/game/supervisor.lock
+runs/demos/*.webm
+runs/demos/*.mp4
+runs/demos/*.png
