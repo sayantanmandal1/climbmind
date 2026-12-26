@@ -122,3 +122,5 @@ v14 2026-12-26 speedometer fix + rule pilot (from episode ~7950)
 - pilot.py: a 5-number hand rule (gas; ease at 0.8 rad, brake at 1.0 rad predicted pitch; in the air
   steer the nose to the landing slope) scores median 843 m with no training - the same as 8000 DQN runs.
   Everything dies at the 795/840 m walls; the bottleneck is perception, not strategy.
+
+v15 - fixed overlay crash (7h outage); extracted expert profile (Big Finger, Countryside, 8239 m) from video xJFGNwxyXZg with demo.py; upgrades confirmed maxed; finding: expert keeps full gas up the ~65 deg wall at 819-841 m with the truck near vertical, then brake taps in the air 845-848. Pilot tests: ghost speed cap median 756; flip 1.35/ease 1.25 median 844 (passes stall, flips at crest); flip 1.75/ease 1.65 median 676 (global looseness breaks earlier hills). Conclusion: threshold must be spot-specific, not global.
