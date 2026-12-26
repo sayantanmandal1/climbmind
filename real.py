@@ -84,10 +84,13 @@ def first_valid(values, fallback):
 
 def fused_speed(scroll_speed, history, t, distance):
     """The road-scroll match fails on ~40% of moving ticks (reads 0 at 10-20 m/s). While the HUD is
-    advancing it is a reliable forward speed, so it wins; the scroll still covers rolling back."""
+    advancing at a measurable rate it is a reliable forward speed, so it wins; the scroll still covers rolling
+    back. The scroll also spikes high (18-26 m/s at the 834 m run-up where ticks per metre give ~10), so a
+    scroll far above the HUD rate is replaced by it."""
     hud_t, hud_m = next(((ht, hm) for ht, hm in history if t - ht <= HUD_SPEED_WINDOW), (t, distance))
     if t - hud_t >= .3 and distance > hud_m:
-        return max(scroll_speed, (distance - hud_m) / (t - hud_t))
+        hud = (distance - hud_m) / (t - hud_t)
+        return hud if scroll_speed > 1.6 * hud + 2 else max(scroll_speed, hud)
     return scroll_speed
 
 

@@ -316,6 +316,7 @@ class OdometryTests(unittest.TestCase):
         history = [(10.0 + i / 10, 500 + i) for i in range(10)]          # 10 m/s on the HUD
         self.assertAlmostEqual(real.fused_speed(0.0, history, 10.9, 509), 10.0, places=5)
         self.assertEqual(real.fused_speed(12.5, history, 10.9, 509), 12.5)  # a working scroll is kept
+        self.assertAlmostEqual(real.fused_speed(26.0, history, 10.9, 509), 10.0, places=5)  # scroll spike
         parked = [(10.0 + i / 10, 500) for i in range(10)]
         self.assertEqual(real.fused_speed(-3.0, parked, 10.9, 500), -3.0)   # rolling back below the peak
 
