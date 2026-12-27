@@ -69,6 +69,11 @@ def migrate_q(q, version):
     return out
 
 
+def ticks(frames_at_10hz):
+    """A frame count tuned at 10 Hz, converted to the current decision rate."""
+    return max(1, round(frames_at_10hz * .1 / STEP))
+
+
 def wrap(angle):
     return (angle + math.pi) % (2 * math.pi) - math.pi
 
@@ -138,7 +143,8 @@ class Tracker:
                     pitch, jump = self.pitch, 0.0
             else:
                 self.glitches = 0
-            self.spin = .5 * self.spin + .5 * (jump / dt)
+            keep = .5 ** (dt / .1)      # same smoothing time constant at any frame rate
+            self.spin = keep * self.spin + (1 - keep) * (jump / dt)
             self.pitch = pitch
             pose["pitch"] = pitch
             front = pose["right"] + 6
@@ -318,7 +324,8 @@ class RealHill:
 
     def step(self, action):
         self.session.emu.hold({1: "gas", -1: "brake"}.get(action))
-        if self.steps % 10 == 9:
+        # frame counts below are defined at 10 Hz; ticks() keeps them fixed in seconds at any STEP
+        if self.steps % ticks(10) == ticks(10) - 1:
             self.session.emu.refresh()
         self.next_tick += STEP
         delay = self.next_tick - time.time()
@@ -332,7 +339,7 @@ class RealHill:
         last_fuel = self.tracker.f["fuel"]
         if not in_run(frame):
             self.off_run += 1
-            if self.off_run >= 3:
+            if self.off_run >= ticks(3):
                 self.end = "out of fuel" if last_fuel < .05 else "crash"
                 self.session.emu.release()
                 return self.tracker.f, FAIL_PENALTY
@@ -347,7 +354,7 @@ class RealHill:
         # in a wheelie" arrives while the car is still recoverable
         reward -= .2 * max(0.0, abs(f["pitch"]) - DANGER_PITCH)
         self.flipped = self.flipped + 1 if abs(f["pitch"]) > FLIP_PITCH else 0
-        if self.flipped >= FLIP_FRAMES:
+        if self.flipped >= ticks(FLIP_FRAMES):
             # upside down: the game needs ~2 s more to show the crash screen; end now so the
             # penalty is charged to the decisions that caused the flip, not to the aftermath
             self.end = "crash"

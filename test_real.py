@@ -556,5 +556,18 @@ class LagWatchdogTests(unittest.TestCase):
             again.close()
 
 
+class ControlRateTests(unittest.TestCase):
+    def tearDown(self):
+        real.STEP = 0.1
+
+    def test_frame_counts_keep_their_duration_at_a_faster_rate(self):
+        self.assertEqual(real.ticks(real.FLIP_FRAMES), 4)
+        real.STEP = 0.04
+        self.assertEqual(real.ticks(real.FLIP_FRAMES), 10)   # still 0.4 s upside down
+        self.assertEqual(real.ticks(10), 25)                  # pedal refresh still every second
+        real.STEP = 1.0
+        self.assertEqual(real.ticks(3), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
