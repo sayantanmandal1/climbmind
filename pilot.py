@@ -102,14 +102,18 @@ def main():
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--ghost", action="store_true", help="cap ground speed near the expert profile")
     parser.add_argument("--replay", action="store_true", help="on the ground, press the expert's pedal per metre")
+    parser.add_argument("--step", type=float, default=None, help="seconds per decision (default real.STEP)")
     args = parser.parse_args()
+    import real
     from game import Session
     from real import RealHill, Recorder
+    if args.step:
+        real.STEP = args.step
     base = {**DEFAULTS, "flip": 1.35, "ease": 1.25} if args.replay else DEFAULTS
     params = {**base, **args.params}
     ghost = load_ghost() if args.ghost else None
     pedals = load_pedals() if args.replay else None
-    label = "REPLAY" if pedals else "GHOST" if ghost else "PILOT"
+    label = ("REPLAY" if pedals else "GHOST" if ghost else "PILOT") + (f" {1 / args.step:.0f}Hz" if args.step else "")
     args.output.mkdir(parents=True, exist_ok=True)
     env = RealHill(Session())
     distances = []
