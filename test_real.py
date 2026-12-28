@@ -196,6 +196,19 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(dqn.shield(0, {"pitch": 1.3}), (0, True))        # only gas is overridden
 
     @unittest.skipIf(dqn is None, "torch not installed")
+    def test_forward_pushes_a_stalled_truck_then_backs_up_for_a_run_up(self):
+        drive = dqn.Forward()
+        stopped = {"distance": 842, "speed": 0.0, "grounded": True}
+        self.assertEqual(drive(0, stopped, 0.0), 0)                       # just arrived
+        self.assertEqual(drive(0, stopped, 1.0), 0)                       # not stalled long enough
+        self.assertEqual(drive(0, stopped, 2.0), 1)                       # stalled: push the gas
+        self.assertEqual(drive(0, {**stopped, "grounded": False}, 2.0), 0)  # never overrides in the air
+        self.assertEqual(drive(1, stopped, 1.5 + 4.5), -1)                # pushing failed: reverse
+        self.assertEqual(drive(0, stopped, 1.5 + 5.3), 1)                 # then push again
+        self.assertEqual(drive(0, {**stopped, "distance": 843}, 7.0), 0)  # progress hands control back
+        self.assertEqual(drive(-1, {**stopped, "speed": 3.0}, 20.0), -1)  # moving forward: untouched
+
+    @unittest.skipIf(dqn is None, "torch not installed")
     def test_overlay_renders_for_the_network_and_the_rule_pilot(self):
         f = {"distance": 812, "speed": 9.5, "pitch": 0.3, "fuel": 0.6}
         self.assertIn("Q[brake", dqn.overlay("TRAIN", 7960, 1, f, [0.1, 0.2, 0.3], 1239, .03, 12.0)[1])

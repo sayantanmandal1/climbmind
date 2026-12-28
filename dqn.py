@@ -73,6 +73,29 @@ def shield(action, f, latched=False):
     if latched and p >= SHIELD_RELEASE:
         return (0 if action == 1 else action), True
     return action, False
+
+
+# v18 keep moving: at the 840 m hill the network sat at 0 m/s on a 20-27 degree slope with all three
+# Q-values equal (-1.45..-1.57) and coasted until the 25 s stuck rule ended the run. A stalled truck on
+# the ground now pushes the gas, and if pushing does not move it, reverses briefly for a run-up and
+# pushes again. The anti-flip shield is applied afterwards, and replay stores the action taken.
+STALL_SECONDS, PUSH_SECONDS, BACK_SECONDS = 1.5, 4.0, 1.2
+FORWARD_SPEED = 1.5   # m/s; slower than this (or rolling back) without a new HUD metre counts as stalled
+
+
+class Forward:
+    def __init__(self):
+        self.best, self.moved = -1, None
+
+    def __call__(self, action, f, now):
+        if self.moved is None or f["distance"] > self.best or f["speed"] > FORWARD_SPEED:
+            self.best, self.moved = max(self.best, f["distance"]), now
+            return action
+        stalled = now - self.moved
+        if stalled < STALL_SECONDS or not f["grounded"]:
+            return action
+        cycle = (stalled - STALL_SECONDS) % (PUSH_SECONDS + BACK_SECONDS)
+        return 1 if cycle < PUSH_SECONDS else -1
 torch.set_num_threads(2)        # leave the CPU to the emulator
 
 
@@ -329,6 +352,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
     remaining = 0
     exploratory_action = 0
     latched = False
+    forward = Forward()
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
     pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
     pulse_start, hot_start = pulse_rate(epsilon), pulse_rate(max(epsilon, HOT_EPSILON))
@@ -354,6 +378,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             action = ACTIONS[int(qv.argmax())]
         if governed:
             action = notes.govern(action, f, env.position, agent.caps)
+        action = forward(action, f, time.time())
         action, latched = shield(action, f, latched)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
