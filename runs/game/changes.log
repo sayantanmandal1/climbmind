@@ -139,3 +139,10 @@ v16 2026-12-26 expert replay, speed-spike fix, spot-specific shield rejected (fr
 - 1861 attempts at the 840 m face pass ~40% whatever the approach (gas share, entry speed, time spent).
   Survival chain from 836 m: 840 face ~45%, 880-890 ~65%, 950-970 ~55%, 1020 ~23% -> ~4% reach 1100.
   The limit is fine control on the faces (~9.5 decisions/s through screen capture + adb), not strategy.
+
+v17 2026-12-28 18:24 - control-rate and approach experiments (rule pilot, 840 m face)
+  * 25 Hz vs 10 Hz decisions: median 842 vs 843 m -> control rate is NOT the bottleneck (frame timings made rate-independent anyway)
+  * slope-relative wheelie limit: worse (stalls ~660 m); reverse-and-charge unstick: worse (median 175-820 m)
+  * expert holds gas 93-100% and arrives at the face at 12-13 m/s; ours 20-35% gas, ~0 m/s
+  * forcing gas 800-850 m: flips backwards at ~836 m; always-gas everywhere: crashes early (median ~390 m)
+  * fixed: stage select on a fully-upgraded TUNE tab; self-heal for Android 'app not responding' dialog
