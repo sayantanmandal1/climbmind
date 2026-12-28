@@ -196,17 +196,18 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(dqn.shield(0, {"pitch": 1.3}), (0, True))        # only gas is overridden
 
     @unittest.skipIf(dqn is None, "torch not installed")
-    def test_forward_pushes_a_stalled_truck_then_backs_up_for_a_run_up(self):
+    def test_forward_rolls_back_off_a_slope_then_takes_a_run_up_from_level_ground(self):
         drive = dqn.Forward()
-        stopped = {"distance": 842, "speed": 0.0, "grounded": True, "pitch": 0.0}
-        self.assertEqual(drive(0, stopped, 0.0), 0)                       # just arrived
-        self.assertEqual(drive(0, stopped, 1.0), 0)                       # not stalled long enough
-        self.assertEqual(drive(0, stopped, 2.0), 1)                       # stalled: push the gas
-        self.assertEqual(drive(0, {**stopped, "grounded": False}, 2.0), 0)  # never overrides in the air
-        self.assertEqual(drive(1, stopped, 1.5 + 4.5), -1)                # pushing failed: reverse
-        self.assertEqual(drive(0, stopped, 1.5 + 5.3), 1)                 # then push again
-        self.assertEqual(drive(0, {**stopped, "distance": 843}, 7.0), 0)  # progress hands control back
-        self.assertEqual(drive(-1, {**stopped, "speed": 3.0}, 20.0), -1)  # moving forward: untouched
+        wall = {"distance": 843, "speed": 0.0, "grounded": True, "pitch": 0.7}
+        self.assertEqual(drive(1, wall, 0.0), 1)                          # just arrived
+        self.assertEqual(drive(1, wall, 1.0), 1)                          # not stalled long enough
+        self.assertEqual(drive(1, wall, 2.0), 0)                          # nose-up and stalled: roll back
+        self.assertEqual(drive(1, {**wall, "speed": -5.0}, 3.0), 0)       # still rolling back
+        self.assertEqual(drive(-1, {**wall, "pitch": 0.1}, 4.0), 1)       # level: full-gas run-up
+        self.assertEqual(drive(0, {**wall, "grounded": False}, 4.5), 0)   # never overrides in the air
+        self.assertEqual(drive(0, wall, 9.0), 1)                          # wedged on the slope: push anyway
+        self.assertEqual(drive(0, {**wall, "distance": 844, "pitch": 0.9}, 9.5), 0)  # progress: control back
+        self.assertEqual(drive(-1, {**wall, "speed": 8.0}, 20.0), -1)     # moving fast: untouched
 
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_forward_holds_gas_on_a_slow_climb_but_not_when_steep_fast_or_airborne(self):
