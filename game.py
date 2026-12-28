@@ -121,7 +121,11 @@ class Session:
             if waited > 20 * (recovered + 1):
                 recovered += 1
                 try:
-                    if not device.foreground():
+                    if device.not_responding():
+                        print("game not responding: restarting it", flush=True)
+                        device.restart_app()
+                        time.sleep(25)
+                    elif not device.foreground():
                         device.launch()
                         time.sleep(8)
                     else:
@@ -144,7 +148,7 @@ class Session:
             time.sleep(0.5)
         return self.wait_for_run()
 
-    def to_menu(self, timeout=60):
+    def to_menu(self, timeout=180):
         """Leaves the current run (PAUSE -> EXIT -> OK) and waits for the TUNE menu."""
         self.emu.release()
         start = time.time()
@@ -158,6 +162,10 @@ class Session:
                 self.emu.tap(*EXIT_OK); time.sleep(3.0)
             elif second_chance(frame):
                 self.emu.tap(*DECLINE); time.sleep(1.0)
+            elif device.not_responding():
+                device.restart_app(); time.sleep(25)
+            elif not device.foreground():
+                device.launch(); time.sleep(25)
             else:
                 device.shell("input keyevent 4"); time.sleep(2.0)
         raise TimeoutError("could not reach the tune menu")

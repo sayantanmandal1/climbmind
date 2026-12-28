@@ -80,6 +80,19 @@ def foreground():
     return PACKAGE in out
 
 
+def not_responding():
+    """True while Android shows the 'Hill Climb Racing isn't responding' dialog."""
+    out = shell(f"dumpsys window | grep -c 'Application Not Responding: {PACKAGE}' || true")
+    return out.strip() not in ("", "0")
+
+
+def restart_app():
+    """Kills a hung game and starts it again (BACK on the ANR dialog only means 'wait')."""
+    shell(f"am force-stop {PACKAGE}")
+    time.sleep(2)
+    launch()
+
+
 def save_png(image, path):
     from PIL import Image
     Image.fromarray(image).save(path)

@@ -116,7 +116,11 @@ def heal():
         boot_emulator()
         return
     try:
-        if not device.foreground():
+        if device.not_responding():
+            log("game not responding: force-stop and relaunch")
+            device.restart_app()
+            time.sleep(25)
+        elif not device.foreground():
             log("game not in foreground: relaunching")
             device.launch()
             time.sleep(25)
