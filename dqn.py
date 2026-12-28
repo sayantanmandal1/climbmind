@@ -81,6 +81,11 @@ def shield(action, f, latched=False):
 # pushes again. The anti-flip shield is applied afterwards, and replay stores the action taken.
 STALL_SECONDS, PUSH_SECONDS, BACK_SECONDS = 1.5, 4.0, 1.2
 FORWARD_SPEED = 1.5   # m/s; slower than this (or rolling back) without a new HUD metre counts as stalled
+# v18.1 climb assist: 892 runs reaching the 840 m hill, scored by the gas share while climbing slowly
+# (pitch 0.3-0.95, 0.5-8 m/s): <25% gas passed 11% (68% stuck), 50-75% passed 45%, >75% crashed 52%.
+# So on a slow grounded climb hold the gas while the nose is below CLIMB_PITCH; above it the network
+# decides and the shield (brake >= 1.0, coast until < 0.85) trims the nose, giving pulsed gas.
+CLIMB_PITCH, CLIMB_MIN_PITCH, CLIMB_SPEED = 0.8, 0.3, 6.0
 
 
 class Forward:
@@ -90,12 +95,15 @@ class Forward:
     def __call__(self, action, f, now):
         if self.moved is None or f["distance"] > self.best or f["speed"] > FORWARD_SPEED:
             self.best, self.moved = max(self.best, f["distance"]), now
-            return action
+            climbing = CLIMB_MIN_PITCH <= f["pitch"] < CLIMB_PITCH and 0 <= f["speed"] < CLIMB_SPEED
+            return 1 if climbing and f["grounded"] else action
         stalled = now - self.moved
         if stalled < STALL_SECONDS or not f["grounded"]:
             return action
         cycle = (stalled - STALL_SECONDS) % (PUSH_SECONDS + BACK_SECONDS)
         return 1 if cycle < PUSH_SECONDS else -1
+
+
 torch.set_num_threads(2)        # leave the CPU to the emulator
 
 

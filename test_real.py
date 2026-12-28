@@ -198,7 +198,7 @@ class RealAgentTests(unittest.TestCase):
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_forward_pushes_a_stalled_truck_then_backs_up_for_a_run_up(self):
         drive = dqn.Forward()
-        stopped = {"distance": 842, "speed": 0.0, "grounded": True}
+        stopped = {"distance": 842, "speed": 0.0, "grounded": True, "pitch": 0.0}
         self.assertEqual(drive(0, stopped, 0.0), 0)                       # just arrived
         self.assertEqual(drive(0, stopped, 1.0), 0)                       # not stalled long enough
         self.assertEqual(drive(0, stopped, 2.0), 1)                       # stalled: push the gas
@@ -207,6 +207,16 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(drive(0, stopped, 1.5 + 5.3), 1)                 # then push again
         self.assertEqual(drive(0, {**stopped, "distance": 843}, 7.0), 0)  # progress hands control back
         self.assertEqual(drive(-1, {**stopped, "speed": 3.0}, 20.0), -1)  # moving forward: untouched
+
+    @unittest.skipIf(dqn is None, "torch not installed")
+    def test_forward_holds_gas_on_a_slow_climb_but_not_when_steep_fast_or_airborne(self):
+        drive = dqn.Forward()
+        climb = {"distance": 838, "speed": 3.0, "grounded": True, "pitch": 0.5}
+        self.assertEqual(drive(0, climb, 0.0), 1)
+        self.assertEqual(drive(0, {**climb, "pitch": 0.9}, 0.1), 0)       # steep: network and shield decide
+        self.assertEqual(drive(0, {**climb, "speed": 9.0}, 0.2), 0)       # fast enough already
+        self.assertEqual(drive(0, {**climb, "grounded": False}, 0.3), 0)
+        self.assertEqual(drive(-1, {**climb, "pitch": 0.1}, 0.4), -1)     # flat ground: untouched
 
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_overlay_renders_for_the_network_and_the_rule_pilot(self):
