@@ -146,3 +146,5 @@ v17 2026-12-28 18:24 - control-rate and approach experiments (rule pilot, 840 m 
   * expert holds gas 93-100% and arrives at the face at 12-13 m/s; ours 20-35% gas, ~0 m/s
   * forcing gas 800-850 m: flips backwards at ~836 m; always-gas everywhere: crashes early (median ~390 m)
   * fixed: stage select on a fully-upgraded TUNE tab; self-heal for Android 'app not responding' dialog
+
+v18 2026-12-28 18:47: keep-moving-forward rule. When the HUD metre has not advanced and speed <= 1.5 m/s for 1.5 s while grounded, hold gas 4 s, then reverse 1.2 s for a run-up, and repeat until progress. Anti-flip shield still has the final say. Target: the 840 m hill where the net coasted at 0 m/s until the 25 s stuck rule.
