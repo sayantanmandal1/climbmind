@@ -58,6 +58,9 @@ HOT_BEFORE, HOT_AFTER, HOT_EPSILON = 30, 10, .12   # .3 over 50 m doubled the de
 # 1.0-1.15 rad with the nose falling flips 15-19% vs 4-5% braking. So trigger at 1.0 and, once triggered,
 # hold off the gas (coast) until the nose is back below SHIELD_RELEASE.
 SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
+# v18.4: the shield now brakes on coast too. 1,500 traces at 1.0-1.4 rad: coasting flipped within 2.5 s
+# 6.1% (nose rising) / 10.4% (falling) vs braking 3.1% / 6.9%. Ep 9175 hit the 843 m wall at speed,
+# coasted at 1.3 rad and went over.
 # Course notes (v13): share of training runs that obey the learned speed caps; the rest keep testing
 # fast approaches so a cap that stops paying off is dropped when the notes are rebuilt.
 # v13.1: off. 700 runs with caps: median 845 -> 800 m and >900 m share 15% -> 4%; a slow approach saves
@@ -69,7 +72,7 @@ def shield(action, f, latched=False):
     """Returns (action, latched)."""
     p = f["pitch"]
     if p >= SHIELD_PITCH:
-        return (-1 if action == 1 else action), True
+        return -1, True
     if latched and p >= SHIELD_RELEASE:
         return (0 if action == 1 else action), True
     return action, False
