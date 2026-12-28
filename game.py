@@ -171,12 +171,17 @@ class Session:
         """
         for _ in range(attempts):
             frame = self.to_menu()
+            # tune_open() misses a fully upgraded TUNE tab (no UPGRADE ALL button), and the first touch after a
+            # key event only moves focus, so tap STAGE until the carousel changes the card area
             for _ in range(3):
-                if not tune_open(frame):
+                if countryside_card(frame) or not tune_menu(frame):
                     break
+                before = frame
                 self.emu.tap(*STAGE_TAB); time.sleep(2.5)
                 frame = self.frame()
-            if tune_open(frame) or not tune_menu(frame):
+                if np.abs(frame[40:200].astype(np.int16) - before[40:200]).mean() >= 2:
+                    break
+            if not tune_menu(frame):
                 continue
             for step in (PREV_CARD, NEXT_CARD):   # search left to the carousel start, then right
                 for _ in range(40):
