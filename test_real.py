@@ -203,10 +203,17 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(drive(1, wall, 1.0), 1)                          # not stalled long enough
         self.assertEqual(drive(1, wall, 2.0), 0)                          # nose-up and stalled: roll back
         self.assertEqual(drive(1, {**wall, "speed": -5.0}, 3.0), 0)       # still rolling back
-        self.assertEqual(drive(-1, {**wall, "pitch": 0.1}, 4.0), 1)       # level: full-gas run-up
-        self.assertEqual(drive(0, {**wall, "grounded": False}, 4.5), 0)   # never overrides in the air
-        self.assertEqual(drive(0, wall, 9.0), 1)                          # wedged on the slope: push anyway
-        self.assertEqual(drive(0, {**wall, "distance": 844, "pitch": 0.9}, 9.5), 0)  # progress: control back
+        self.assertEqual(drive(0, {**wall, "pitch": 0.1}, 4.0), -1)       # level: back up further
+        self.assertEqual(drive(0, {**wall, "pitch": 0.0, "speed": -3.0}, 5.0), -1)
+        self.assertEqual(drive(-1, {**wall, "pitch": 0.0}, 5.6), 1)       # then charge
+        self.assertEqual(drive(0, {**wall, "pitch": 0.2, "speed": 9.0}, 6.5), 1)   # keeps charging at speed
+        self.assertEqual(drive(0, {**wall, "grounded": False, "pitch": 0.2, "speed": 9.0}, 6.6), 0)
+        self.assertEqual(drive(0, {**wall, "pitch": 0.9, "speed": 7.0}, 7.0), 0)   # wall reached: net decides
+        wedged = dqn.Forward()
+        wedged(0, wall, 0.0)
+        self.assertEqual(wedged(0, wall, 9.0), -1)                        # wedged: back up anyway
+        self.assertEqual(wedged(0, wall, 10.6), 1)
+        self.assertEqual(wedged(0, {**wall, "distance": 844, "pitch": 0.9}, 11.0), 0)  # progress: control back
         self.assertEqual(drive(-1, {**wall, "speed": 8.0}, 20.0), -1)     # moving fast: untouched
 
     @unittest.skipIf(dqn is None, "torch not installed")

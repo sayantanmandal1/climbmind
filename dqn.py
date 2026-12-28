@@ -82,7 +82,11 @@ def shield(action, f, latched=False):
 # flat dip, took a full-gas run-up from there and let momentum carry them up. So a stalled truck on the
 # ground coasts while nose-up on a slope and drives forward once level; if it cannot roll back within
 # WEDGED_SECONDS it pushes anyway. The anti-flip shield is applied afterwards; replay stores the action.
+# v18.3: gas as soon as the nose was level left only a 1-2 m run-up (ep 9161/9164: 1.4 m/s into the wall,
+# then over backwards). Once level it now reverses BACK_SECONDS further into the dip, then charges with
+# full gas until the nose reaches the wall (CLIMB_PITCH), a new metre shows, or CHARGE_SECONDS pass.
 STALL_SECONDS, WEDGED_SECONDS, RUNUP_PITCH = 1.5, 8.0, 0.3
+BACK_SECONDS, CHARGE_SECONDS = 1.5, 6.0
 FORWARD_SPEED = 1.5   # m/s; slower than this (or rolling back) without a new HUD metre counts as stalled
 # v18.1 climb assist: 892 runs reaching the 840 m hill, scored by the gas share while climbing slowly
 # (pitch 0.3-0.95, 0.5-8 m/s): <25% gas passed 11% (68% stuck), 50-75% passed 45%, >75% crashed 52%.
@@ -93,17 +97,30 @@ CLIMB_PITCH, CLIMB_MIN_PITCH, CLIMB_SPEED = 0.8, 0.3, 6.0
 
 class Forward:
     def __init__(self):
-        self.best, self.moved = -1, None
+        self.best, self.moved, self.level, self.charge = -1, None, None, None
 
     def __call__(self, action, f, now):
-        if self.moved is None or f["distance"] > self.best or f["speed"] > FORWARD_SPEED:
-            self.best, self.moved = max(self.best, f["distance"]), now
+        new = self.moved is None or f["distance"] > self.best
+        if self.charge is not None:
+            if new or f["pitch"] >= CLIMB_PITCH or now - self.charge > CHARGE_SECONDS:
+                self.charge = None
+            else:
+                return 1 if f["grounded"] else action
+        if new or f["speed"] > FORWARD_SPEED:
+            self.best, self.moved, self.level = max(self.best, f["distance"]), now, None
             climbing = CLIMB_MIN_PITCH <= f["pitch"] < CLIMB_PITCH and 0 <= f["speed"] < CLIMB_SPEED
             return 1 if climbing and f["grounded"] else action
         stalled = now - self.moved
         if stalled < STALL_SECONDS or not f["grounded"]:
             return action
-        return 0 if f["pitch"] >= RUNUP_PITCH and stalled < WEDGED_SECONDS else 1
+        if self.level is None:
+            if f["pitch"] >= RUNUP_PITCH and stalled < WEDGED_SECONDS:
+                return 0
+            self.level = now
+        if now - self.level < BACK_SECONDS:
+            return -1
+        self.charge, self.level = now, None
+        return 1
 
 
 torch.set_num_threads(2)        # leave the CPU to the emulator
