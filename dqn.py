@@ -68,11 +68,11 @@ SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
 GOVERN_SHARE = 0.0
 
 
-def shield(action, f, latched=False):
+def shield(action, f, latched=False, brake_coast=True):
     """Returns (action, latched)."""
     p = f["pitch"]
     if p >= SHIELD_PITCH:
-        return -1, True
+        return (-1 if brake_coast or action == 1 else action), True
     if latched and p >= SHIELD_RELEASE:
         return (0 if action == 1 else action), True
     return action, False
@@ -96,11 +96,20 @@ FORWARD_SPEED = 1.5   # m/s; slower than this (or rolling back) without a new HU
 # So on a slow grounded climb hold the gas while the nose is below CLIMB_PITCH; above it the network
 # decides and the shield (brake >= 1.0, coast until < 0.85) trims the nose, giving pulsed gas.
 CLIMB_PITCH, CLIMB_MIN_PITCH, CLIMB_SPEED = 0.8, 0.3, 6.0
+# v18.5 A/B: v18.2 (no back-up) passed the hill 5/13, v18.3 (1.5 s back-up) 3/11, v18.4 (+ shield brakes
+# on coast) 2/16 - too few to tell apart. Each training episode now draws both settings at random and
+# stores them in its trace ("variant") so `python ab.py` can compare them on hundreds of runs.
+VARIANTS = {"back_seconds": (0.0, BACK_SECONDS), "brake_coast": (False, True)}
+
+
+def draw_variant(rng):
+    return {k: rng.choice(v) for k, v in VARIANTS.items()}
 
 
 class Forward:
-    def __init__(self):
+    def __init__(self, back_seconds=BACK_SECONDS):
         self.best, self.moved, self.level, self.charge = -1, None, None, None
+        self.back_seconds = back_seconds
 
     def __call__(self, action, f, now):
         new = self.moved is None or f["distance"] > self.best
@@ -120,7 +129,7 @@ class Forward:
             if f["pitch"] >= RUNUP_PITCH and stalled < WEDGED_SECONDS:
                 return 0
             self.level = now
-        if now - self.level < BACK_SECONDS:
+        if now - self.level < self.back_seconds:
             return -1
         self.charge, self.level = now, None
         return 1
@@ -371,10 +380,12 @@ def overlay(kind, episode, action, f, qv, best, epsilon, elapsed):
 
 
 def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, time_limit=None, rng=None,
-         first=None, on_step=None, hot=(), governed=False):
+         first=None, on_step=None, hot=(), governed=False, variant=None):
     """first: features of an already-started run (wall practice); on_step(env, f) runs each tick.
     hot: death spots (metres); training explores at HOT_EPSILON just before them.
-    governed: apply the course-notes speed caps (agent.caps)."""
+    governed: apply the course-notes speed caps (agent.caps).
+    variant: stall/shield settings under A/B test (see VARIANTS); None uses the defaults."""
+    variant = variant or {}
     f = env.reset() if first is None else first
     prev = 0
     x = features(f, prev, env.position)
@@ -382,7 +393,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
     remaining = 0
     exploratory_action = 0
     latched = False
-    forward = Forward()
+    forward = Forward(variant.get("back_seconds", BACK_SECONDS))
+    brake_coast = variant.get("brake_coast", True)
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
     pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
     pulse_start, hot_start = pulse_rate(epsilon), pulse_rate(max(epsilon, HOT_EPSILON))
@@ -409,7 +421,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
         if governed:
             action = notes.govern(action, f, env.position, agent.caps)
         action = forward(action, f, time.time())
-        action, latched = shield(action, f, latched)
+        action, latched = shield(action, f, latched, brake_coast)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
                                               epsilon, time.time() - env.t0))
@@ -436,7 +448,7 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             real.HEARTBEAT.touch()
     env.session.emu.release()
     return {"episode": episode, "distance": env.peak, "end": env.end, "governed": bool(governed and agent.caps),
-            "seconds": round(time.time() - env.t0, 1), "steps": env.steps, "trace": trace}
+            "seconds": round(time.time() - env.t0, 1), "steps": env.steps, "variant": variant, "trace": trace}
 
 
 def exam(args, env, agent):
@@ -599,7 +611,7 @@ def train(args):
             try:
                 result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
                               first=first, on_step=hook, hot=hotspots(runs),
-                              governed=rng.random() < GOVERN_SHARE)
+                              governed=rng.random() < GOVERN_SHARE, variant=draw_variant(rng))
             finally:
                 if recorder is not None:
                     recorder.close()

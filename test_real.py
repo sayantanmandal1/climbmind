@@ -194,6 +194,7 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(dqn.shield(1, {"pitch": 1.3}), (-1, True))
         self.assertEqual(dqn.shield(1, {"pitch": 0.9}), (1, False))       # normal steep climb keeps the gas
         self.assertEqual(dqn.shield(0, {"pitch": 1.3}), (-1, True))       # coasting nose-up brakes too (v18.4)
+        self.assertEqual(dqn.shield(0, {"pitch": 1.3}, brake_coast=False), (0, True))   # A/B: gas-only shield
 
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_forward_rolls_back_off_a_slope_then_takes_a_run_up_from_level_ground(self):
@@ -215,6 +216,20 @@ class RealAgentTests(unittest.TestCase):
         self.assertEqual(wedged(0, wall, 10.6), 1)
         self.assertEqual(wedged(0, {**wall, "distance": 844, "pitch": 0.9}, 11.0), 0)  # progress: control back
         self.assertEqual(drive(-1, {**wall, "speed": 8.0}, 20.0), -1)     # moving fast: untouched
+        no_backup = dqn.Forward(back_seconds=0.0)
+        no_backup(0, wall, 0.0)
+        no_backup(0, wall, 2.0)
+        self.assertEqual(no_backup(0, {**wall, "pitch": 0.1}, 3.0), 1)    # A/B: charge as soon as level
+
+    def test_ab_report_compares_hill_pass_rates_per_setting(self):
+        import ab
+        runs = [({"brake_coast": True}, 900), ({"brake_coast": True}, 845), ({"brake_coast": False}, 845),
+                ({"brake_coast": False}, 700)]
+        rows = ab.summarize(runs, hill=838, past=855)
+        self.assertEqual(rows[("brake_coast", True)], {"n": 2, "median": 900, "reached": 2, "passed": 1})
+        self.assertEqual(rows[("brake_coast", False)]["reached"], 1)
+        self.assertAlmostEqual(ab.p_value(50, 100, 50, 100), 1.0)
+        self.assertLess(ab.p_value(60, 100, 20, 100), 0.001)
 
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_forward_holds_gas_on_a_slow_climb_but_not_when_steep_fast_or_airborne(self):
