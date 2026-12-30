@@ -68,7 +68,7 @@ SHIELD_PITCH, SHIELD_RELEASE = 1.0, 0.85
 GOVERN_SHARE = 0.0
 
 
-def shield(action, f, latched=False, brake_coast=True):
+def shield(action, f, latched=False, brake_coast=False):
     """Returns (action, latched)."""
     p = f["pitch"]
     if p >= SHIELD_PITCH:
@@ -100,6 +100,10 @@ CLIMB_PITCH, CLIMB_MIN_PITCH, CLIMB_SPEED = 0.8, 0.3, 6.0
 # on coast) 2/16 - too few to tell apart. Each training episode now draws both settings at random and
 # stores them in its trace ("variant") so `python ab.py` can compare them on hundreds of runs.
 VARIANTS = {"back_seconds": (0.0, BACK_SECONDS), "brake_coast": (False, True)}
+# v19: back to the best measured setup (v12.1, eps 5925-7260: hill pass 52%, 6.7% of runs past 1000 m).
+# Every rule added since lowered the hill pass rate (v13 27%, v14 23%, v16 10%, v18.x 18-24%), so the
+# keep-moving rules are off, the shield brakes gas only, and training no longer draws A/B variants.
+FORWARD_RULES = False
 
 
 def draw_variant(rng):
@@ -393,8 +397,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
     remaining = 0
     exploratory_action = 0
     latched = False
-    forward = Forward(variant.get("back_seconds", BACK_SECONDS))
-    brake_coast = variant.get("brake_coast", True)
+    forward = Forward(variant.get("back_seconds", BACK_SECONDS)) if variant.get("forward", FORWARD_RULES) else None
+    brake_coast = variant.get("brake_coast", False)
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
     pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
     pulse_start, hot_start = pulse_rate(epsilon), pulse_rate(max(epsilon, HOT_EPSILON))
@@ -420,7 +424,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
             action = ACTIONS[int(qv.argmax())]
         if governed:
             action = notes.govern(action, f, env.position, agent.caps)
-        action = forward(action, f, time.time())
+        if forward is not None:
+            action = forward(action, f, time.time())
         action, latched = shield(action, f, latched, brake_coast)
         if recorder is not None:
             recorder.write(env.frame, overlay(kind, episode, action, f, qv, max(agent.best, env.peak),
@@ -611,7 +616,7 @@ def train(args):
             try:
                 result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
                               first=first, on_step=hook, hot=hotspots(runs),
-                              governed=rng.random() < GOVERN_SHARE, variant=draw_variant(rng))
+                              governed=rng.random() < GOVERN_SHARE)
             finally:
                 if recorder is not None:
                     recorder.close()

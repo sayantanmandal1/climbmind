@@ -41,6 +41,9 @@ MAX_HUD_SPEED = 40.0             # m/s, generous upper bound for the Countryside
 HUD_DISTANCE_MARGIN = 3          # metres of tolerance for HUD and frame timing
 HUD_BLIND_SECONDS = 1.0         # longer gaps need forward motion corroboration
 HUD_SPEED_WINDOW = .6           # seconds of HUD history behind the HUD-based speed estimate
+# v19: off. The network learned on the raw scroll speed; after the HUD fusion (v14/v16) its 840 m hill pass
+# rate fell 52% -> 23% -> 10% over 950 runs and never recovered in 3,000 more.
+SPEED_FUSION = False
 FAIL_PENALTY = -7.0
 ALPHA, GAMMA = .2, .975
 NSTEP = 8                       # credit each outcome to the last 0.8 s of decisions
@@ -172,7 +175,8 @@ class Tracker:
         old_t, old_m = self.motion[0]
         if t - old_t >= .2:
             f["speed"] = (self.odometer - old_m) / (t - old_t)
-        f["speed"] = fused_speed(f["speed"], self.history, t, self.distance)
+        if SPEED_FUSION:
+            f["speed"] = fused_speed(f["speed"], self.history, t, self.distance)
         f["distance"], f["odometer"] = self.distance, self.odometer
         return f
 

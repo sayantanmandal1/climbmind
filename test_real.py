@@ -193,8 +193,8 @@ class RealAgentTests(unittest.TestCase):
     def test_shield_turns_gas_into_brake_only_when_tipping_backwards(self):
         self.assertEqual(dqn.shield(1, {"pitch": 1.3}), (-1, True))
         self.assertEqual(dqn.shield(1, {"pitch": 0.9}), (1, False))       # normal steep climb keeps the gas
-        self.assertEqual(dqn.shield(0, {"pitch": 1.3}), (-1, True))       # coasting nose-up brakes too (v18.4)
-        self.assertEqual(dqn.shield(0, {"pitch": 1.3}, brake_coast=False), (0, True))   # A/B: gas-only shield
+        self.assertEqual(dqn.shield(0, {"pitch": 1.3}), (0, True))        # v19: coasting is left alone (v12.1)
+        self.assertEqual(dqn.shield(0, {"pitch": 1.3}, brake_coast=True), (-1, True))
 
     @unittest.skipIf(dqn is None, "torch not installed")
     def test_forward_rolls_back_off_a_slope_then_takes_a_run_up_from_level_ground(self):
