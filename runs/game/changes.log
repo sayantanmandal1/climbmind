@@ -153,3 +153,12 @@ v18.2 2026-12-28 20:46: v18/v18.1 runs 9116-9144: 0 stuck but all crashes; video
 v18.3 2026-12-28 21:20: v18.2 eps 9150-9168: 6/19 past 850 m (baseline 5%), best 941. Remaining hill crashes rolled back only 1-2 m and crept into the wall at 1.4 m/s. Once level: reverse 1.5 s, then full gas until pitch >= 0.8, a new metre, or 6 s.
 v18.4 2026-12-28 22:07: v18.3 eps 9172-9203: 11/32 reached the hill, 4 passed (36%; v18.2 6/11). Run-up works (ep9175: 27 m/s into the wall) but the net coasted at 1.3 rad and flipped. Shield now brakes for any action at >= 1.0 rad (traces: coast flips 6-10% vs brake 3-7%).
 2026-12-28 23:06 v18.5 A/B: each training run randomly uses back-up 0/1.5 s and coast-brake shield on/off; compare with 'python ab.py' after ~200 runs, then lock in the winner.
+v19 2026-12-31 02:29 back to the best measured setup (from episode ~11332)
+- Per-version stats on 6,550 Big Finger runs (hill pass = reached 855 m among runs that reached 838 m):
+  v12.1 52% (6.7% of runs >= 1000 m) | v13 27% | v14 23% | v16 10% | v17 10% | v18-18.4 24% | v18.5 18% (1.4%).
+- The collapse lines up with the HUD speed fusion (v14/v16): the network had learned on the raw scroll speed
+  and never relearned in ~4,000 runs. Every hand rule added since (course notes, stall run-up, climb assist,
+  coast braking) also measured worse than v12.1.
+- real.SPEED_FUSION off; dqn.FORWARD_RULES off; shield brakes gas only (v12.1); no A/B draw.
+- Network weights from the end of v12.1 (ep 7242, commit 80fe848); counters and best 1239 m kept; fresh
+  replay buffer (old one recorded on the fused speed). v18 model and buffers in runs\game\v18-backup.
