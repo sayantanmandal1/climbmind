@@ -454,6 +454,42 @@ class StageLockTests(unittest.TestCase):
         env.session.select_stage.assert_called_once()
 
 
+class CoachTests(unittest.TestCase):
+    def test_thompson_sampling_favours_the_strategy_that_passes_the_wall(self):
+        import random
+        import coach
+        with tempfile.TemporaryDirectory() as work:
+            c = coach.Coach(Path(work))
+            self.assertIsNone(c.wall)
+            self.assertIsNone(c.record("ai", 900))                     # no wall yet: nothing to judge
+            c.seed([842, 300, 515, 840, 845] * 10)
+            self.assertIn(c.wall, range(835, 843))
+            self.assertIsNone(c.record("ai", 515))                     # never reached the wall
+            for _ in range(30):
+                self.assertFalse(c.record("ai", 845))
+                self.assertTrue(c.record("climb80", 900))
+            picks = [coach.Coach(Path(work)).pick(random.Random(s)) for s in range(200)]
+            self.assertGreater(picks.count("climb80"), 150)
+            self.assertEqual(c.best(), "climb80")
+
+    def test_counts_shrink_when_the_wall_moves_on(self):
+        import coach
+        with tempfile.TemporaryDirectory() as work:
+            c = coach.Coach(Path(work))
+            c.seed([840] * 40)
+            for _ in range(60):
+                c.record("climb65", 840)
+            self.assertEqual(c.state["stats"]["climb65"], [0, 60])
+            n = 0
+            while c.wall < 900:
+                c.record("climb65", 955)
+                n += 1
+            self.assertIn(c.wall, range(950, 956))
+            passes, tries = c.state["stats"]["climb65"]
+            self.assertLess(tries, (60 + n) / 2)            # old evidence shrunk to a head start
+            self.assertLess(passes, n / 2)
+
+
 class WallPracticeTests(unittest.TestCase):
     def test_finds_the_crest_where_most_runs_die_even_across_a_bin_edge(self):
         import practice

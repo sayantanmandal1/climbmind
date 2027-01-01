@@ -176,3 +176,16 @@ v19.1 (2027-01-02) - vehicle guard after the Fast Bike purchase
 - Weights reset to the champion (ep 5925, exam 1028 m) because latest.pt and replay had bike transitions;
   polluted latest.pt and replay.npz kept in runs\game\bike-polluted.
 - Vehicle choice: Big Finger kept (maxed, 14k runs of track memory). Fast Bike not used.
+
+v20 2027-01-02 strategy coach for the death wall (coach.py)
+- 3,930 runs that reached the 840 m wall (last 9k traces): 1,056 passed, 2,874 died (1,726 flips, 1,126 stuck).
+  Entry speed at 838 m is the same (pass 22 m/s, fail 21 m/s). The difference is on the wall: passes hold gas
+  36-48% of ticks at 835-850 m, failures 28-32%; stuck runs sit at 843 m, nose ~0.33 rad, coasting for 20+ s.
+- Snapshot practice is still impossible here (guest hangs on load), so learning must happen in full runs.
+- Instead of picking one hand rule from a few dozen runs, every full run now draws a wall strategy by Thompson
+  sampling on its measured pass rate at the current wall (practice.find_wall over the last 150 runs):
+  ai (network + shield only, the control), climb80 / climb80-back / climb65 / climb65-back / climb95
+  (the v18 Forward assist with climb pitch 0.65-0.95 rad and 0 or 1.5 s back-up). The network trains on all
+  runs, so it learns from whichever technique passes. Exams drive the best arm by posterior mean.
+  When the wall moves on, counts shrink to 25% so the winner keeps a head start but must prove itself again.
+- Coach history seeded from pre-bike Big Finger runs (wall 840 m). Stats in dqn-bigfinger\coach.json.

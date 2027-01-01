@@ -23,9 +23,11 @@ import numpy as np
 import torch
 from torch import nn
 
+import coach
 import notes
 import practice
 import real
+from coach import Coach
 from game import Session
 from practice import Practice
 from real import ACTIONS, NAMES, RealHill, Recorder
@@ -111,20 +113,20 @@ def draw_variant(rng):
 
 
 class Forward:
-    def __init__(self, back_seconds=BACK_SECONDS):
+    def __init__(self, back_seconds=BACK_SECONDS, climb_pitch=CLIMB_PITCH):
         self.best, self.moved, self.level, self.charge = -1, None, None, None
-        self.back_seconds = back_seconds
+        self.back_seconds, self.climb_pitch = back_seconds, climb_pitch
 
     def __call__(self, action, f, now):
         new = self.moved is None or f["distance"] > self.best
         if self.charge is not None:
-            if new or f["pitch"] >= CLIMB_PITCH or now - self.charge > CHARGE_SECONDS:
+            if new or f["pitch"] >= self.climb_pitch or now - self.charge > CHARGE_SECONDS:
                 self.charge = None
             else:
                 return 1 if f["grounded"] else action
         if new or f["speed"] > FORWARD_SPEED:
             self.best, self.moved, self.level = max(self.best, f["distance"]), now, None
-            climbing = CLIMB_MIN_PITCH <= f["pitch"] < CLIMB_PITCH and 0 <= f["speed"] < CLIMB_SPEED
+            climbing = CLIMB_MIN_PITCH <= f["pitch"] < self.climb_pitch and 0 <= f["speed"] < CLIMB_SPEED
             return 1 if climbing and f["grounded"] else action
         stalled = now - self.moved
         if stalled < STALL_SECONDS or not f["grounded"]:
@@ -397,7 +399,8 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
     remaining = 0
     exploratory_action = 0
     latched = False
-    forward = Forward(variant.get("back_seconds", BACK_SECONDS)) if variant.get("forward", FORWARD_RULES) else None
+    forward = Forward(variant.get("back_seconds", BACK_SECONDS), variant.get("climb_pitch", CLIMB_PITCH)) \
+        if variant.get("forward", FORWARD_RULES) else None
     brake_coast = variant.get("brake_coast", False)
     # Keep epsilon as the long-run fraction of exploratory ticks, not the pulse start rate.
     pulse_rate = lambda e: e / (EXPLORE_TICKS * (1 - e) + e)  # noqa: E731
@@ -458,10 +461,13 @@ def play(env, agent, episode, kind, epsilon=0.0, learn=False, recorder=None, tim
 
 def exam(args, env, agent):
     distances, ends = [], []
+    coach_ = getattr(agent, "coach", None) or Coach(args.output)
+    strategy = coach_.best()
     for k in range(1, args.eval_runs + 1):
         recorder = Recorder(args.output / "video" / f"exam{agent.episode:05d}_{k}.mp4")
         try:
-            result = play(env, agent, agent.episode, "EXAM", recorder=recorder, time_limit=args.exam_limit)
+            result = play(env, agent, agent.episode, "EXAM", recorder=recorder, time_limit=args.exam_limit,
+                          variant=coach.STRATEGIES[strategy])
         finally:
             recorder.close()
         distances.append(result["distance"])
@@ -480,7 +486,7 @@ def exam(args, env, agent):
     if score > previous:
         agent.save("champion")
         meta.write_text(json.dumps({"episode": agent.episode, "score": score, "distances": distances}))
-    print(f"EXAM after {agent.episode}: median {score} m, runs {distances} ({', '.join(ends)})"
+    print(f"EXAM after {agent.episode} ({strategy}): median {score} m, runs {distances} ({', '.join(ends)})"
           f"{'  NEW CHAMPION' if score > previous else ''}", flush=True)
     if should_roll_back(path, args.output / "rollback.json", previous):
         agent.restore(args.output / "champion.pt")
@@ -579,6 +585,8 @@ def train(args):
           + (", ".join(f"{w} m: {s}-{e} m <= {c}" for w, (s, e, c) in sorted(agent.caps.items())) or "none"),
           flush=True)
     drill = Practice(args.output) if args.practice else None
+    agent.coach = Coach(args.output)
+    print(f"coach: wall {agent.coach.wall} m, passes/tries {agent.coach.summary()}", flush=True)
     new_log = not log_path.exists()
     dead = 0
     with log_path.open("a", newline="", encoding="utf-8") as log:
@@ -611,18 +619,22 @@ def train(args):
                             print(f"wall practice: snapshot at {env.peak} m before the {drill.wall} m wall",
                                   flush=True)
             kind = "PRACTICE" if start_m else "TRAIN"
+            strategy = agent.coach.pick(rng)
             recorder = Recorder(args.output / "video" / f"ep{episode:05d}.mp4") if record else None
             start = agent.replay.pos
             try:
                 result = play(env, agent, episode, kind, epsilon, True, recorder, args.time_limit, rng,
                               first=first, on_step=hook, hot=hotspots(runs),
-                              governed=rng.random() < GOVERN_SHARE)
+                              governed=rng.random() < GOVERN_SHARE, variant=coach.STRATEGIES[strategy])
             finally:
                 if recorder is not None:
                     recorder.close()
+            result["strategy"] = strategy
+            outcome = None
             if not start_m:
                 full_runs.append(result["distance"])
                 runs.append((result["distance"], result["end"]))
+                outcome = agent.coach.record(strategy, result["distance"])
             result["start_m"] = start_m
             elite = agent.remember(result["distance"], start, agent.replay.pos)
             loss = agent.learn(args.updates)     # extra replay while the game reloads
@@ -638,7 +650,9 @@ def train(args):
                 agent.save("best")
             print(f"{episode:>5} | {result['distance']:>5} m | {result['end']:<11} | {result['seconds']:>6.1f}s | "
                   f"explore {epsilon:4.0%} | best {agent.best} m | loss {loss if loss is None else round(loss, 4)}"
-                  f"{' | ELITE' if elite else ''}{f' | PRACTICE from {start_m} m' if start_m else ''}",
+                  f"{' | ELITE' if elite else ''}{f' | PRACTICE from {start_m} m' if start_m else ''}"
+                  f" | {strategy}{'' if outcome is None else (' PASSED' if outcome else ' failed')}"
+                  f" wall {agent.coach.wall}",
                   flush=True)
             if args.eval_every and episode % args.eval_every == 0:
                 exam(args, env, agent)
