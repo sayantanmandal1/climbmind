@@ -24,6 +24,10 @@ STAGE_TAB = (460, 486)
 PREV_CARD, NEXT_CARD = (190, 300), (1090, 300)   # side cards of the STAGE carousel scroll it by one
 STAGE_CARD = Path(__file__).with_name("countryside_card.png")   # frame[40:200, 190:440] of the card
 CARD_MATCH = 12   # mean abs pixel difference; the closest other stage (Seasons) scores ~33
+VEHICLE_TAB = (640, 480)
+VEHICLE_CARD = Path(__file__).with_name("bigfinger_card.png")   # frame[40:200, 190:440], Big Finger centred
+VEHICLE_MATCH = 12   # Big Finger re-captured scores ~1; Hill Climber ~39, Fast Bike ~42
+POPUP_X = (890, 64)
 
 
 def tune_open(frame):
@@ -47,6 +51,18 @@ def countryside_card(frame):
         from PIL import Image
         _card = _card_strips(np.asarray(Image.open(STAGE_CARD).convert("RGB")))
     return float(np.abs(_card_strips(frame[40:200, 190:440]) - _card).mean()) < CARD_MATCH
+
+
+_vehicle = None
+
+
+def training_vehicle_card(frame):
+    """True when the centred VEHICLE card is the training vehicle (Big Finger)."""
+    global _vehicle
+    if _vehicle is None:
+        from PIL import Image
+        _vehicle = np.asarray(Image.open(VEHICLE_CARD).convert("RGB")).astype(np.int16)
+    return float(np.abs(frame[40:200, 190:440].astype(np.int16) - _vehicle).mean()) < VEHICLE_MATCH
 
 
 def countryside_run(frame):
@@ -90,6 +106,15 @@ def in_run(frame):
     return pause > 170 and brake[0] > 100 and abs(brake[0] - brake[2]) < 45 and not second_chance(frame)
 
 
+def popup_close(frame):
+    """Dialogs such as "UNLOCK <VEHICLE>?" show a large white X at the top right and ignore BACK.
+
+    Leaving the VEHICLE tab with a locked vehicle centred opens the unlock dialog; its buy
+    button sits mid-panel, so only ever tap the X (POPUP_X) to dismiss it.
+    """
+    return int((frame[20:46, 430:462].min(-1) > 225).sum()) > 150
+
+
 def second_chance(frame):
     """The 'watch a video to revive' popup (blue panel with a white X); we always decline."""
     panel = frame[240:260, 200:440].mean((0, 1))
@@ -115,6 +140,10 @@ class Session:
                 return frame
             if second_chance(frame):
                 self.emu.tap(*DECLINE)
+                time.sleep(1.0)
+                continue
+            if popup_close(frame):
+                self.emu.tap(*POPUP_X)
                 time.sleep(1.0)
                 continue
             waited = time.time() - start
@@ -162,6 +191,8 @@ class Session:
                 self.emu.tap(*EXIT_OK); time.sleep(3.0)
             elif second_chance(frame):
                 self.emu.tap(*DECLINE); time.sleep(1.0)
+            elif popup_close(frame):
+                self.emu.tap(*POPUP_X); time.sleep(1.0)
             elif device.not_responding():
                 device.restart_app(); time.sleep(25)
             elif not device.foreground():
@@ -201,6 +232,31 @@ class Session:
                     if np.abs(frame[40:200].astype(np.int16) - previous[40:200]).mean() < 2:
                         break   # carousel end reached
         raise RuntimeError("could not find the Countryside stage card")
+
+    def select_vehicle(self):
+        """Makes Big Finger the selected vehicle; returns True if the game had another one selected.
+
+        The game drives whatever vehicle was last picked in the garage, so buying or trying
+        another vehicle by hand would otherwise feed the Big Finger policy a different car.
+        """
+        frame = self.to_menu()
+        for _ in range(2):   # the first touch after a key event may only move focus; re-tapping is harmless
+            self.emu.tap(*VEHICLE_TAB); time.sleep(2.0)
+        frame = self.frame()
+        if training_vehicle_card(frame):
+            return False
+        for step in (PREV_CARD, NEXT_CARD):   # search left to the carousel start, then right
+            still = 0
+            for _ in range(60):
+                if training_vehicle_card(frame):
+                    return True
+                self.emu.tap(*step); time.sleep(1.5)
+                previous, frame = frame, self.frame()
+                moved = np.abs(frame[40:200].astype(np.int16) - previous[40:200]).mean() >= 2
+                still = 0 if moved else still + 1
+                if still >= 2:   # two ignored taps in a row: carousel end (a single tap can be dropped)
+                    break
+        raise RuntimeError("could not find Big Finger in the VEHICLE carousel")
 
     def auto_upgrade(self, counts, limit=1):
         """Buys up to `limit` affordable upgrades, least-upgraded part first.

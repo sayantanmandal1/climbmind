@@ -162,3 +162,17 @@ v19 2026-12-31 02:29 back to the best measured setup (from episode ~11332)
 - real.SPEED_FUSION off; dqn.FORWARD_RULES off; shield brakes gas only (v12.1); no A/B draw.
 - Network weights from the end of v12.1 (ep 7242, commit 80fe848); counters and best 1239 m kept; fresh
   replay buffer (old one recorded on the fused speed). v18 model and buffers in runs\game\v18-backup.
+
+v19.1 (2027-01-02) - vehicle guard after the Fast Bike purchase
+- v19 on Big Finger, eps 11332-~13100 (1,750 runs): median ~840 m, ~50% reached the 838 m hill, 16% of those
+  passed it, best 1088 m. Stable (no collapse) but no new record.
+- ~20:00 on Jan 1 the garage was switched to the newly bought Fast Bike. The code never checked the vehicle, so
+  eps ~13100-14296 drove the bike with the Big Finger policy: median ~5 m, max 269 m. Those runs are not
+  Big Finger data; exclude them from stats. The emulator also froze at 01:00 (cold-booted).
+- game.select_vehicle(): VEHICLE carousel search against bigfinger_card.png (Big Finger ~1, others ~40).
+  supervise.ensure_vehicle() runs it before every chunk, so upgrades and training always use Big Finger.
+- game.popup_close(): the "UNLOCK <vehicle>?" dialog (opens when leaving the tab with a locked vehicle centred)
+  ignores BACK; it is now dismissed with its X, never the buy button.
+- Weights reset to the champion (ep 5925, exam 1028 m) because latest.pt and replay had bike transitions;
+  polluted latest.pt and replay.npz kept in runs\game\bike-polluted.
+- Vehicle choice: Big Finger kept (maxed, 14k runs of track memory). Fast Bike not used.

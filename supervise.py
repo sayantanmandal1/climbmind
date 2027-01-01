@@ -130,6 +130,16 @@ def heal():
         subprocess.run([device.ADB, "start-server"], capture_output=True, timeout=60)
 
 
+def ensure_vehicle():
+    """Re-selects the training vehicle if someone picked another one in the garage (never fatal)."""
+    from game import Session
+    try:
+        if Session().select_vehicle():
+            log("another vehicle was selected in the garage: switched back to Big Finger")
+    except Exception as error:
+        log(f"vehicle check skipped: {error!r}")
+
+
 def upgrade(store):
     """Spends earned coins on car upgrades between training chunks (never fatal)."""
     import json
@@ -201,6 +211,7 @@ def main():
             time.sleep(60)
             continue
         chunks += 1
+        ensure_vehicle()
         if not args.no_upgrades and (chunks - 1) % args.upgrade_every == 0:
             upgrade(ROOT / "runs" / "game" / "upgrades.json")
         cmd = [sys.executable, "-u", str(ROOT / script), "train", "--output", str(args.output),

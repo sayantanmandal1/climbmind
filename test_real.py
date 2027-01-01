@@ -409,6 +409,24 @@ class StageLockTests(unittest.TestCase):
         desert[110:158] = (215, 200, 140)   # same title, sand instead of grass hills
         self.assertFalse(game.countryside_card(self.frame_with_card(desert)))
 
+    def test_vehicle_card_only_matches_big_finger(self):
+        import numpy as np
+        import game
+        from PIL import Image
+        card = np.asarray(Image.open(game.VEHICLE_CARD).convert("RGB"))
+        self.assertTrue(game.training_vehicle_card(self.frame_with_card(card)))
+        bike = card.copy()
+        bike[30:150, 40:220] = (40, 40, 45)   # same panel, a different (dark) vehicle in it
+        self.assertFalse(game.training_vehicle_card(self.frame_with_card(bike)))
+
+    def test_unlock_popup_is_recognised_by_its_white_x(self):
+        import numpy as np
+        import game
+        frame = np.full((360, 640, 3), (56, 66, 77), np.uint8)
+        self.assertFalse(game.popup_close(frame))
+        frame[22:44, 434:458] = 255
+        self.assertTrue(game.popup_close(frame))
+
     def test_run_check_needs_grass_on_the_ground(self):
         import numpy as np
         import game
